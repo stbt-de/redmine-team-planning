@@ -24,6 +24,7 @@ Plan in periods, review, and meet as a team – a board in Redmine instead of a 
 * *Closings* – who has closed their period this week, who is behind, whose longer period runs on.
 * *Team* – all plans by person or by project, meeting notes, an email reminder for everyone not prepared yet.
 * *My page block "Planning"* – the running period per project: tick off, log time (+0.5, +1, +2 or any number), add points, find or create issues.
+* *MCP tools* – with redmine_mcp_plugin installed, agents can read the week, set what matters, add and tick off points and plan issues (@plan_week@, @plan_set_important@, @plan_add_point@, @plan_update_point@, @plan_issue@).
 * Permissions for own planning, viewing and editing others' plans; one rake task takes over a "planning week" list field.
 
 Works with any theme; styled for the "Klar theme":https://github.com/stbt-de/redmine-klar-theme. English and German.
@@ -57,7 +58,7 @@ Restart Redmine. Then grant the permissions (_Administration → Roles and permi
 
 ## Plugin version
 
-0.2.0
+0.2.1
 
 ## Redmine compatibility
 

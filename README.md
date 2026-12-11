@@ -116,6 +116,28 @@ next periods.
 | --- | --- |
 | <img src="docs/screenshots/mobile-board.png" width="260" alt="Board on mobile"> | <img src="docs/screenshots/mobile-my-page.png" width="260" alt="My page block on mobile"> |
 
+## Working with agents (MCP)
+
+With [redmine_mcp_plugin](https://github.com/joaoperfig/redmine_mcp_plugin) installed
+(Redmine 6.1 or later, a version of December 2026 or later with `Registry.register`),
+Team Planning adds its tools to that plugin's MCP endpoint – no second MCP server and no
+second key. They work on the plan of the signed-in user:
+
+| Tool | What it does |
+|---|---|
+| `plan_week` | one period: what matters, per project ongoing topics, issues and points |
+| `plan_set_important` | replace the list of what matters |
+| `plan_add_point` | add a point to a project |
+| `plan_update_point` | tick a point off, reopen it, change or remove it |
+| `plan_issue` | put an existing issue into a period (assigns an unassigned one) |
+
+The tools need the permission *own planning* in the user's role. The MCP plugin only
+knows Redmine's own permissions as OAuth scopes, so the tools ask for the closest ones:
+`view_issues` for `plan_week`, `add_issues` for the writing tools (tick `add_issues`
+under the MCP plugin's sign-in scopes). The writing tools only appear when the MCP plugin
+is not in read-only mode. Tested with the version pinned in `dev/run-tests.sh`
+(`WITH_MCP=1 dev/run-tests.sh`).
+
 ## Installation
 
 The folder in `plugins/` must be named `redmine_team_planning`.
@@ -241,6 +263,7 @@ Back up the database before, as with every bulk change.
 ```sh
 dev/run-tests.sh                      # plugin tests against Redmine 7.0 (Docker)
 REDMINE_VERSION=6.1 dev/run-tests.sh  # 6.1, 6.0
+WITH_MCP=1 dev/run-tests.sh           # together with redmine_mcp_plugin (MCP tools)
 npm install && dev/check-ui.sh        # browser run against the local instance;
                                       # backs up and restores its database
 ```
