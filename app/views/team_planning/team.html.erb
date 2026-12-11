@@ -1,42 +1,34 @@
-<% html_title l(:label_team_planning_round) %>
+<%# Team: die laufenden Zeiträume aller, die planen. Oben (falls
+    eingeschaltet) die Ziele des Teams, dann je Person das Wichtigste mit
+    Link auf ihre Woche, unten Notizen der Runde und Erinnerung. %>
+<% html_title l(:label_team_planning_tab_team) %>
 <% round = @team_round %>
 <% settings = RedmineTeamPlanning::Settings %>
+<% week = "KW #{round.meeting_on.cweek}" %>
 <%= render 'tabs', current: :team %>
 <div class="contextual tp-tools">
   <span class="tp-seg" role="group" aria-label="<%= l(:label_team_planning_grouping) %>">
     <%= link_to l(:label_team_planning_by_person), team_planning_team_path, 'aria-pressed': @mode == 'person' %>
     <%= link_to l(:label_team_planning_by_project), team_planning_team_path(mode: 'project'), 'aria-pressed': @mode == 'project' %>
   </span>
+  <%= link_to l(:label_team_planning_closings), team_planning_closings_path, class: 'tp-btn' %>
 </div>
-<h2><%= l(:label_team_planning_round_on, day: day_name(round.meeting_on.wday), date: format_date(round.meeting_on)) %></h2>
-<p class="tp-sub"><%= l(:text_team_planning_round_hint) %></p>
+<h2><%= l(:label_team_planning_tab_team) %> <span class="tp-h-sub"><%= week %></span></h2>
+<p class="tp-sub"><%= l(:text_team_planning_team_sub, day: day_name(round.meeting_on.wday), date: format_date(round.meeting_on)) %></p>
 
-<div class="tp-round-grid">
-  <section class="tp-panel">
-    <div class="tp-panel-head"><h3><%= l(:label_team_planning_round_notes) %></h3><span class="tp-hint" data-tp-notes-state><%= l(:text_team_planning_notes_hint) %></span></div>
-    <%= text_area_tag :notes, round.round.notes, id: 'tp-round-notes', rows: 6, class: 'tp-wide-field wiki-edit',
-                      placeholder: l(:text_team_planning_notes_placeholder), data: { url: team_planning_round_path, saved: l(:text_team_planning_saved) } %>
-    <%= wikitoolbar_for 'tp-round-notes' %>
-    <% earlier = round.earlier_rounds %>
-    <% if earlier.any? %>
-      <details class="tp-review"><summary><%= l(:label_team_planning_earlier_rounds, count: earlier.size) %></summary>
-        <% earlier.each do |r| %><div class="tp-k"><%= format_date(r.held_on) %></div><%= team_planning_text(r.notes) %><% end %>
-      </details>
-    <% end %>
+<% if settings.team_goals? %>
+  <section class="tp-panel" aria-label="<%= l(:label_team_planning_team_goals, week: week) %>">
+    <div class="tp-panel-head"><h3><%= l(:label_team_planning_team_goals, week: week) %></h3><span class="tp-hint" data-tp-saved-state><%= l(:text_team_planning_team_goals_hint) %></span></div>
+    <div class="tp-rows tp-important" data-tp-saved-rows data-field="goals" data-url="<%= team_planning_round_path %>" data-saved="<%= l(:text_team_planning_saved) %>">
+      <% (round.round.goal_list + ['']).each do |goal| %>
+        <div class="tp-row"><input type="text" value="<%= goal %>" maxlength="300" autocomplete="off"
+                                   aria-label="<%= l(:label_team_planning_team_goal) %>"<%= raw(%( placeholder="#{ERB::Util.h(l(:text_team_planning_goal_next))}")) if goal.blank? %>></div>
+      <% end %>
+      <template><div class="tp-row"><input type="text" maxlength="300" autocomplete="off"
+                                           aria-label="<%= l(:label_team_planning_team_goal) %>" placeholder="<%= l(:text_team_planning_goal_next) %>"></div></template>
+    </div>
   </section>
-  <section class="tp-panel">
-    <div class="tp-panel-head"><h3><%= l(:label_team_planning_reminder) %></h3>
-      <% if User.current.admin? %><%= link_to l(:label_team_planning_configure), plugin_settings_path('redmine_team_planning') %><% end %></div>
-    <% if settings.enabled?('reminder_enabled') %>
-      <p><%= l(:"text_team_planning_reminder_#{settings['reminder_time']}") %>, <%= l(:"text_team_planning_reminder_to_#{settings['reminder_recipients']}") %>.</p>
-      <% open = round.entries.select(&:open?) %>
-      <p class="tp-hint"><%= open.any? ? l(:text_team_planning_reminder_open, names: open.map { |e| e.user.firstname }.join(', ')) : l(:text_team_planning_reminder_all_prepared) %></p>
-      <% if round.round.reminded_at %><p class="tp-hint"><%= l(:text_team_planning_reminder_sent, time: format_time(round.round.reminded_at)) %></p><% end %>
-    <% else %>
-      <p class="tp-hint"><%= l(:text_team_planning_reminder_off) %></p>
-    <% end %>
-  </section>
-</div>
+<% end %>
 
 <% if @mode == 'project' %>
   <% round.by_project.each do |project, rows| %>
@@ -65,8 +57,13 @@
       <% done = items.count { |i| planner.done?(i) } %>
       <% last = planner.past_period %>
       <% hints = [] %>
-      <% hints << l(:label_team_planning_absent_limit, count: entry.period.absence_days, limit: limit) if entry.period.absence_days.positive? %>
-      <% hints << "#{l(:label_team_planning_of_limit, count: items.size, limit: limit)}: #{l(:label_team_planning_overfull)}" if items.size > limit %>
+      <% limited = planner.limit? %>
+      <% if entry.period.absence_days.positive? %>
+        <% hints << (limited ? l(:label_team_planning_absent_limit, count: entry.period.absence_days, limit: limit) : l(:label_team_planning_absent, count: entry.period.absence_days)) %>
+      <% end %>
+      <% hints << "#{l(:label_team_planning_of_limit, count: items.size, limit: limit)}: #{l(:label_team_planning_overfull)}" if limited && items.size > limit %>
+      <% important = entry.period.important_points.presence || planner.current_period.important_points %>
+      <% hints << entry.period.deep_dive if entry.period.deep_dive.present? %>
       <% stuck = items.count { |i| !i.long? && !planner.done?(i) && planner.carries(i.issue) >= 3 } %>
       <% hints << l(:label_team_planning_stuck, count: stuck) if stuck.positive? %>
       <% longs = items.count(&:long?) %>
@@ -87,18 +84,51 @@
           <% else %><p class="tp-hint">–</p><% end %>
         </div>
         <div>
-          <div class="tp-k"><%= entry.period.label %><%= " (#{l(:label_team_planning_draft)})" if entry.open? %> · <%= l(:label_team_planning_focus) %></div>
-          <div class="tp-focus"><%= entry.period.focus.presence || planner.current_period.focus.presence || '–' %></div>
-          <div class="tp-meter<%= ' is-over' if items.size > limit %>"><span class="tp-meter-plan" style="width: <%= limit.positive? ? [items.size * 100 / limit, 100].min : 100 %>%"></span><span class="tp-meter-done" style="width: <%= limit.positive? ? [done * 100 / limit, 100].min : 0 %>%"></span></div>
-          <div class="tp-hint tp-num"><%= l(:label_team_planning_of_limit, count: items.size, limit: limit) %> · <%= l(:label_team_planning_standing_count, count: planner.standings.size) %></div>
+          <div class="tp-k"><%= entry.period.label %><%= " (#{l(:label_team_planning_draft)})" if entry.open? %> · <%= l(:label_team_planning_important) %></div>
+          <% if important.any? %>
+            <ol class="tp-important-read"><% important.each do |point| %><li><%= point %></li><% end %></ol>
+          <% else %><div class="tp-focus">–</div><% end %>
+          <% if limited %>
+            <div class="tp-meter<%= ' is-over' if items.size > limit %>"><span class="tp-meter-plan" style="width: <%= limit.positive? ? [items.size * 100 / limit, 100].min : 100 %>%"></span><span class="tp-meter-done" style="width: <%= limit.positive? ? [done * 100 / limit, 100].min : 0 %>%"></span></div>
+            <div class="tp-hint tp-num"><%= l(:label_team_planning_of_limit, count: items.size, limit: limit) %> · <%= l(:label_team_planning_standing_count, count: planner.standings.size) %></div>
+          <% else %>
+            <div class="tp-hint tp-num"><%= l(:label_team_planning_issue_count, count: items.size) %> · <%= l(:label_team_planning_done_count, count: done) %> · <%= l(:label_team_planning_point_count, count: planner.points(entry.period).size) %> · <%= l(:label_team_planning_standing_count, count: planner.standings.size) %></div>
+          <% end %>
         </div>
         <div>
           <div class="tp-k"><%= l(:label_team_planning_to_discuss) %></div>
           <% if hints.any? %><ul><% hints.each do |hint| %><li><%= hint %></li><% end %></ul><% else %><p class="tp-hint"><%= l(:text_team_planning_nothing_special) %></p><% end %>
-          <%= link_to l(:button_team_planning_open_board), team_planning_path(team_planning_user_param(entry.user)), class: 'tp-btn tp-btn-sm' %>
+          <%= link_to l(:button_team_planning_open_week), team_planning_path(team_planning_user_param(entry.user)), class: 'tp-btn tp-btn-sm' %>
         </div>
       </article>
     <% end %>
     <% if round.entries.empty? %><p class="nodata"><%= l(:text_team_planning_no_members) %></p><% end %>
   </div>
 <% end %>
+
+<div class="tp-round-grid">
+  <section class="tp-panel">
+    <div class="tp-panel-head"><h3><%= l(:label_team_planning_round_notes) %></h3><span class="tp-hint" data-tp-notes-state><%= l(:text_team_planning_notes_hint) %></span></div>
+    <%= text_area_tag :notes, round.round.notes, id: 'tp-round-notes', rows: 6, class: 'tp-wide-field wiki-edit',
+                      placeholder: l(:text_team_planning_notes_placeholder), data: { url: team_planning_round_path, saved: l(:text_team_planning_saved) } %>
+    <%= wikitoolbar_for 'tp-round-notes' %>
+    <% earlier = round.earlier_rounds %>
+    <% if earlier.any? %>
+      <details class="tp-review"><summary><%= l(:label_team_planning_earlier_rounds, count: earlier.size) %></summary>
+        <% earlier.each do |r| %><div class="tp-k"><%= format_date(r.held_on) %></div><%= team_planning_text(r.notes) %><% end %>
+      </details>
+    <% end %>
+  </section>
+  <section class="tp-panel">
+    <div class="tp-panel-head"><h3><%= l(:label_team_planning_reminder) %></h3>
+      <% if User.current.admin? %><%= link_to l(:label_team_planning_configure), plugin_settings_path('redmine_team_planning') %><% end %></div>
+    <% if settings.enabled?('reminder_enabled') %>
+      <p><%= l(:"text_team_planning_reminder_#{settings['reminder_time']}") %>, <%= l(:"text_team_planning_reminder_to_#{settings['reminder_recipients']}") %>.</p>
+      <% open = round.entries.select(&:open?) %>
+      <p class="tp-hint"><%= open.any? ? l(:text_team_planning_reminder_open, names: open.map { |e| e.user.firstname }.join(', ')) : l(:text_team_planning_reminder_all_prepared) %></p>
+      <% if round.round.reminded_at %><p class="tp-hint"><%= l(:text_team_planning_reminder_sent, time: format_time(round.round.reminded_at)) %></p><% end %>
+    <% else %>
+      <p class="tp-hint"><%= l(:text_team_planning_reminder_off) %></p>
+    <% end %>
+  </section>
+</div>

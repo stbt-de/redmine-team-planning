@@ -1,0 +1,27 @@
+<%# Stichpunkte eines Hauptprojekts in einem Zeitraum. Das letzte Feld ist immer
+    frei: wer dort tippt, legt den Punkt an, darunter erscheint das nächste
+    (team_planning.js, data-tp-points). Tab überspringt die Knöpfe. %>
+<% if editable %>
+  <div class="tp-points" data-tp-points data-period="<%= period.starts_on.iso8601 %>" data-project-id="<%= project.id %>">
+    <% points.each do |point| %>
+      <div class="tp-point<%= ' is-done' if point.done %>" data-point-id="<%= point.id %>">
+        <button type="button" class="tp-check" data-tp-point-check tabindex="-1" aria-pressed="<%= point.done %>" aria-label="<%= l(:label_team_planning_done) %>"><%= '✓' if point.done %></button>
+        <input type="text" class="tp-point-text" value="<%= point.text %>" maxlength="500"
+               aria-label="<%= l(:label_team_planning_point_of, project: project.name) %>"<%= raw(%( title="#{ERB::Util.h(l(:label_team_planning_carried_times, count: point.carries))}")) if point.carries.positive? %>>
+        <button type="button" class="tp-btn tp-btn-sm tp-point-ticket" data-tp-point-ticket tabindex="-1"
+                title="<%= l(:button_team_planning_point_to_ticket) %>" aria-label="<%= l(:button_team_planning_point_to_ticket) %>"><%= l(:label_team_planning_as_ticket) %></button>
+      </div>
+    <% end %>
+    <div class="tp-point is-new">
+      <span class="tp-check-space" aria-hidden="true"></span>
+      <input type="text" class="tp-point-text" maxlength="500" placeholder="<%= l(:text_team_planning_point_placeholder) %>"
+             aria-label="<%= l(:label_team_planning_point_new, project: project.name) %>">
+      <button type="button" class="tp-btn tp-btn-sm tp-point-ticket" data-tp-point-ticket tabindex="-1" hidden
+              title="<%= l(:button_team_planning_point_to_ticket) %>" aria-label="<%= l(:button_team_planning_point_to_ticket) %>"><%= l(:label_team_planning_as_ticket) %></button>
+    </div>
+  </div>
+<% else %>
+  <ul class="tp-points-read">
+    <% points.each do |point| %><li class="<%= 'is-done' if point.done %>"><%= point.text %></li><% end %>
+  </ul>
+<% end %>

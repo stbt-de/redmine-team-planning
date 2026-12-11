@@ -22,7 +22,13 @@ module RedmineTeamPlanning
       # Mail an die Person, wenn jemand anderes ihre Planung ändert
       'notify_on_foreign_edit' => '1',
       # Tracker für schnell angelegte Aufgaben; leer: "To-Do", sonst der erste des Projekts
-      'tracker_id' => ''
+      'tracker_id' => '',
+      # Obergrenze an Tickets je Zeitraum anzeigen (Balken, "3 von 6", "überfüllt")
+      'use_limit' => '1',
+      # Ziele des Teams je Woche auf der Seite "Team" (für Teams, die gemeinsame Ziele setzen)
+      'team_goals' => '0',
+      # Seite "Team" (mit Abschlüssen und Erinnerung); aus: jede Person plant nur für sich
+      'team_page' => '1'
     }.freeze
 
     # Offene Status, die ohne eigene Auswahl als erledigt zählen. Verglichen
@@ -84,6 +90,18 @@ module RedmineTeamPlanning
           'assign' => action['assign'].presence || 'keep', 'comment' => action['comment'].to_s == '1',
           'project_ids' => Array(action['project_ids']).reject(&:blank?).map(&:to_i) }
       end
+    end
+
+    def limit?
+      enabled?('use_limit')
+    end
+
+    def team_page?
+      enabled?('team_page')
+    end
+
+    def team_goals?
+      enabled?('team_goals')
     end
 
     def pool_months

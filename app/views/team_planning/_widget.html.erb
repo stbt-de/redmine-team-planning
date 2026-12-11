@@ -1,0 +1,82 @@
+<%# Inhalt des Blocks "Planung" auf Meine Seite. past: der zuletzt
+    abgeschlossene Zeitraum, nur zum Nachbuchen (sonst nur lesen). Trägt die
+    data-* des Boards, damit Abhaken, Stichpunkte und "Ticket hinzufügen"
+    wie auf "Meine Woche" funktionieren. %>
+<%
+  past_period = past ? planner.past_period : nil
+  period = past_period || planner.current_period
+  editable = past_period.nil? && planner.editable?
+  groups = planner.groups(period)
+  items = groups.flat_map(&:items)
+  done = items.count { |item| planner.done?(item) }
+  today = User.current.today
+  row = { planner: planner, period: period, past: past_period.present?, today: today,
+          default_date: period.include?(today) ? today : [period.last_workday, today].min,
+          activities: TimeEntryActivity.shared.active.sorted.to_a }
+  important = period.important_points
+%>
+<%= content_tag(:div, class: "tp-board tp-wboard#{' is-readonly' unless editable}",
+                      data: team_planning_board_data(planner, current: planner.current_period).merge(editable: editable)) do %>
+  <div class="tp-widget-head">
+    <h3><%= l(:label_team_planning_widget) %></h3>
+    <span class="tp-wnav">
+      <% if past_period %>
+        <%= link_to "#{period.label} · #{l(:label_team_planning_closed)}", my_page_path, class: 'tp-hint', title: l(:label_team_planning_back_to_current) %>
+        <%= link_to '›', my_page_path, class: 'tp-icon-btn', 'aria-label': l(:label_team_planning_back_to_current) %>
+      <% else %>
+        <% if planner.past_period %><%= link_to '‹', my_page_path(team_plan: 'past'), class: 'tp-icon-btn', 'aria-label': l(:label_team_planning_previous_period) %><% end %>
+        <span class="tp-num"><%= period.label %> · <%= period.range_label %></span>
+      <% end %>
+    </span>
+    <%= link_to l(:button_team_planning_open_week), team_planning_path, class: 'tp-wopen' %>
+  </div>
+
+  <% if past_period %>
+    <p class="tp-wfocus"><%= l(:text_team_planning_late_booking, range: period.range_label) %></p>
+  <% elsif important.any? %>
+    <div class="tp-wimportant">
+      <div class="tp-group-k"><%= l(:label_team_planning_important_in, period: period.label) %></div>
+      <ol class="tp-important-read"><% important.each do |point| %><li><%= point %></li><% end %></ol>
+    </div>
+  <% end %>
+
+  <% if editable %><%= render partial: 'team_planning/ticket_search' %><% end %>
+
+  <div class="tp-wgroups">
+    <% groups.each do |group| %>
+      <% project = group.project %>
+      <section class="tp-wgroup" aria-label="<%= project.name %>" data-group-project="<%= project.id %>">
+        <h4 class="tp-group-head"><%= team_planning_project_mark(project) %><span><%= project.name %></span></h4>
+        <% if group.standings.any? %>
+          <div class="tp-group-k"><%= l(:label_team_planning_standing_plural) %></div>
+          <% group.standings.each do |standing| %>
+            <%= render partial: 'team_planning/widget_row', locals: row.merge(issue: standing.issue, item: nil) %>
+          <% end %>
+        <% end %>
+        <% if group.items.any? %>
+          <div class="tp-group-k"><%= l(:label_issue_plural) %></div>
+          <% group.items.each do |item| %>
+            <%= render partial: 'team_planning/widget_row', locals: row.merge(issue: item.issue, item: item) %>
+          <% end %>
+        <% end %>
+        <% if editable || group.points.any? %>
+          <div class="tp-group-k"><%= l(:label_team_planning_points) %></div>
+          <%= render partial: 'team_planning/points', locals: { points: group.points, period: period, project: project, editable: editable } %>
+        <% end %>
+        <% if editable %>
+          <div class="tp-group-foot">
+            <button type="button" class="tp-add-btn" data-tp-ticket-add="<%= project.id %>" data-project-name="<%= project.name %>" aria-expanded="false">+ <%= l(:label_team_planning_add_ticket) %></button>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+  <% if groups.empty? %><p class="tp-hint"><%= l(:text_team_planning_widget_empty, period: period.label) %></p><% end %>
+  <% if period.starts_on > today && items.any? %><p class="tp-hint"><%= l(:text_team_planning_booking_from, date: period.starts_on.strftime('%-d.%-m.')) %></p><% end %>
+
+  <div class="tp-wfoot">
+    <div class="tp-meter"><span class="tp-meter-done" style="width: <%= items.any? ? done * 100 / items.size : 0 %>%"></span></div>
+    <span class="tp-num"><%= l(:label_team_planning_done_of, done: done, count: items.size) %> · <%= l(:label_team_planning_booked, hours: team_planning_hours(planner.booked_hours(period))) %></span>
+    <% if editable %><span class="tp-wfoot-hint"><%= l(:text_team_planning_widget_more) %></span><% end %>
+  </div>
+<% end %>

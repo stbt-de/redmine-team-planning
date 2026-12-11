@@ -3,27 +3,19 @@
   up = team_planning_user_param(user)
   editable = planner.editable?
   periods = planner.periods
-  standings = planner.standings
   backlog = planner.backlog
   pool = planner.pool
-  past = local_assigns[:past] || planner.past_period
+  # only_next: nur Backlog und der nächste Zeitraum (Wochenwechsel, Abschnitt "Plan")
+  only_next = local_assigns[:only_next]
+  shown_periods = only_next ? [periods[1]] : periods
+  past = only_next ? nil : (local_assigns[:past] || planner.past_period)
+  limited = planner.limit?
   older = past && planner.older_closed_period(past)
   newer = past && planner.newer_closed_period(past)
   projects = Project.visible.where(id: (backlog + pool).map(&:project_id)).sorted
 %>
-<div class="tp-board<%= ' is-readonly' unless editable %>"
-     data-editable="<%= editable %>"
-     data-move-url="<%= team_planning_move_path(0, up) %>"
-     data-item-url="<%= team_planning_item_path(0, up) %>"
-     data-done-options-url="<%= team_planning_done_options_path(0, up) %>"
-     data-complete-url="<%= team_planning_complete_path(0, up) %>"
-     data-reopen-url="<%= team_planning_reopen_path(0, up) %>"
-     data-unassign-url="<%= team_planning_unassign_path(0, up) %>"
-     data-end-standing-url="<%= team_planning_end_standing_path(0, up) %>"
-     data-current="<%= periods.first.starts_on.iso8601 %>"
-     data-futures="<%= periods.drop(1).map { |p| [p.last_workday - 4, p.label] }.to_json %>"
-     data-create-url="<%= team_planning_issues_path(up) %>"
-     data-locations="<%= ([['backlog', l(:label_team_planning_backlog)]] + periods.map { |p| [p.starts_on.iso8601, p.label] } + [['later', l(:label_team_planning_later)], ['standing', l(:label_team_planning_standing)]]).to_json %>">
+<%= content_tag(:div, class: "tp-board#{' is-readonly' unless editable}#{' is-next-only' if only_next}",
+                      data: team_planning_board_data(planner, current: shown_periods.first, shown: only_next ? periods.drop(1) : periods)) do %>
 
   <%# Backlog: meine Tickets oder Pool (niemandem zugewiesen) %>
   <section class="tp-col is-backlog" aria-label="<%= l(:label_team_planning_backlog) %>">
@@ -81,22 +73,24 @@
             </div>
           <% end %>
         </div>
-        <% if past.focus.present? %><p class="tp-past-note"><span class="tp-hint"><%= l(:label_team_planning_focus_was) %></span><br><%= past.focus %></p><% end %>
+        <% if past.important_points.any? %><p class="tp-past-note"><span class="tp-hint"><%= l(:label_team_planning_important_was, period: past.label) %></span><br><%= past.important_points.join(' · ') %></p><% end %>
         <p class="tp-past-note"><%= link_to l(:button_team_planning_period_details), team_planning_period_path(past.starts_on.iso8601, up) %></p>
       </div>
     </section>
   <% end %>
 
-  <% periods.each_with_index do |period, index| %>
+  <% shown_periods.each do |period| %>
     <%
-      items = planner.items(period)
+      key = period.starts_on.iso8601
+      current = period.equal?(periods.first)
+      groups = planner.groups(period)
+      items = groups.flat_map(&:items)
       limit = planner.effective_limit(period)
       done_count = items.count { |i| planner.done?(i) }
-      over = items.size > limit
+      over = limited && items.size > limit
       planned = items.sum { |i| i.planned_hours.to_f }
-      current = index.zero?
     %>
-    <section class="tp-col<%= ' is-current' if current %><%= ' is-over' if over %>" aria-label="<%= period.label %>">
+    <section class="tp-col is-period<%= ' is-current' if current %><%= ' is-over' if over %>" aria-label="<%= period.label %>" data-period="<%= key %>">
       <header class="tp-col-head">
         <div class="tp-col-title">
           <strong><%= period.label %></strong>
@@ -104,18 +98,24 @@
         </div>
         <div class="tp-col-sub tp-col-sub-row">
           <span><%= period.range_label %></span>
-          <button type="button" class="tp-absence<%= ' has' if period.absence_days.positive? %>" data-tp-absence="<%= period.starts_on.iso8601 %>"
+          <button type="button" class="tp-absence<%= ' has' if period.absence_days.positive? %>" data-tp-absence="<%= key %>"
                   data-days="<%= period.absence_days %>" data-workdays="<%= period.workdays %>"
-                  data-url="<%= team_planning_absence_path(period.starts_on.iso8601, up) %>"<%= ' disabled' unless editable %>>
+                  data-url="<%= team_planning_absence_path(key, up) %>"<%= ' disabled' unless editable %>>
             <%= period.absence_days.positive? ? l(:label_team_planning_absent, count: period.absence_days) : l(:label_team_planning_absence) %>
           </button>
         </div>
-        <div class="tp-meter" title="<%= l(:label_team_planning_of_limit, count: items.size, limit: limit) %>">
-          <span class="tp-meter-plan" style="width: <%= limit.positive? ? [items.size * 100 / limit, 100].min : (items.any? ? 100 : 0) %>%"></span>
-          <span class="tp-meter-done" style="width: <%= limit.positive? ? [done_count * 100 / limit, 100].min : 0 %>%"></span>
-        </div>
+        <% if limited %>
+          <div class="tp-meter" title="<%= l(:label_team_planning_of_limit, count: items.size, limit: limit) %>">
+            <span class="tp-meter-plan" style="width: <%= limit.positive? ? [items.size * 100 / limit, 100].min : (items.any? ? 100 : 0) %>%"></span>
+            <span class="tp-meter-done" style="width: <%= limit.positive? ? [done_count * 100 / limit, 100].min : 0 %>%"></span>
+          </div>
+        <% end %>
         <div class="tp-col-stats tp-num">
-          <span class="tp-col-count"><%= l(:label_team_planning_of_limit, count: items.size, limit: limit) %><%= " · #{l(:label_team_planning_overfull)}" if over %></span>
+          <% if limited %>
+            <span class="tp-col-count"><%= l(:label_team_planning_of_limit, count: items.size, limit: limit) %><%= " · #{l(:label_team_planning_overfull)}" if over %></span>
+          <% else %>
+            <span class="tp-col-count"><%= l(:label_team_planning_issue_count, count: items.size) %></span>
+          <% end %>
           <% if current %>
             <span><%= l(:label_team_planning_done_count, count: done_count) %></span>
             <% outside = planner.booked_outside(period) %>
@@ -127,25 +127,27 @@
         </div>
       </header>
 
-      <div class="tp-standing">
-        <div class="tp-standing-head"><span><%= l(:label_team_planning_standing_plural) %></span><span class="tp-hint"><%= l(:text_team_planning_standing_hint) %></span></div>
-        <div class="tp-cards tp-standing-cards" data-location="standing">
-          <% standings.each do |standing| %>
-            <%= render partial: 'team_planning/card', locals: { planner: planner, issue: standing.issue, item: nil, location: 'standing', period: (current ? period : nil) } %>
-          <% end %>
-        </div>
-        <% if standings.empty? %><p class="tp-standing-empty"><%= l(:text_team_planning_standing_empty) %></p><% end %>
-      </div>
-
-      <div class="tp-cards" data-location="<%= period.starts_on.iso8601 %>">
-        <% items.each do |item| %>
-          <%= render partial: 'team_planning/card', locals: { planner: planner, issue: item.issue, item: item, location: period.starts_on.iso8601, period: current ? period : nil } %>
+      <%# Je Projekt: Dauerthemen, Tickets, Stichpunkte. Ohne Projekte bleibt eine
+          leere Liste als Ablageziel. %>
+      <div class="tp-groups">
+        <% groups.each do |group| %>
+          <%= render partial: 'team_planning/group', locals: { planner: planner, group: group, period: period, current: current, editable: editable } %>
+        <% end %>
+        <% if groups.empty? %>
+          <div class="tp-cards tp-cards-empty" data-location="<%= key %>"></div>
+          <p class="tp-hint tp-groups-empty"><%= l(:text_team_planning_period_blank) %></p>
         <% end %>
       </div>
-      <%= render partial: 'team_planning/add', locals: { location: period.starts_on.iso8601, editable: editable } %>
+      <% if editable %>
+        <div class="tp-col-foot">
+          <button type="button" class="tp-add-btn" data-tp-add="<%= key %>">+ <%= l(:label_team_planning_add_task) %></button>
+          <button type="button" class="tp-add-btn" data-tp-add-point="<%= key %>">+ <%= l(:label_team_planning_add_point) %></button>
+        </div>
+      <% end %>
     </section>
   <% end %>
 
+  <% unless only_next %>
   <% later = planner.later_items %>
   <section class="tp-col" aria-label="<%= l(:label_team_planning_later) %>">
     <header class="tp-col-head">
@@ -159,4 +161,5 @@
     </div>
     <%= render partial: 'team_planning/add', locals: { location: 'later', editable: editable } %>
   </section>
-</div>
+  <% end %>
+<% end %>

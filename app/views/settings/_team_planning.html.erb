@@ -48,6 +48,9 @@
 
 <fieldset class="box tabular tp-settings">
   <legend><%= l(:label_team_planning_board) %></legend>
+  <p><label for="settings_use_limit"><%= l(:label_team_planning_use_limit) %></label>
+    <%= hidden_field_tag 'settings[use_limit]', '0', id: nil %><%= check_box_tag 'settings[use_limit]', '1', s.limit? %>
+    <em class="info"><%= l(:text_team_planning_use_limit) %></em></p>
   <p><label for="settings_pool_months"><%= l(:label_team_planning_pool_months) %></label><%= number_field_tag 'settings[pool_months]', s['pool_months'], min: 1, max: 60 %></p>
   <p><label for="settings_tracker_id"><%= l(:label_team_planning_quick_tracker) %></label>
     <%= select_tag 'settings[tracker_id]', options_for_select([[l(:label_team_planning_tracker_auto), '']] + Tracker.sorted.map { |t| [t.name, t.id] }, s['tracker_id']) %></p>
@@ -57,6 +60,12 @@
   <legend><%= l(:label_team_planning_round) %></legend>
   <p><label for="settings_meeting_wday"><%= l(:label_team_planning_meeting_day) %></label>
     <%= select_tag 'settings[meeting_wday]', options_for_select((1..5).map { |d| [day_name(d % 7), d] }, s['meeting_wday'].to_i) %></p>
+  <p><label for="settings_team_page"><%= l(:label_team_planning_use_team_page) %></label>
+    <%= hidden_field_tag 'settings[team_page]', '0', id: nil %><%= check_box_tag 'settings[team_page]', '1', s.enabled?('team_page') %>
+    <em class="info"><%= l(:text_team_planning_use_team_page) %></em></p>
+  <p><label for="settings_team_goals"><%= l(:label_team_planning_use_team_goals) %></label>
+    <%= hidden_field_tag 'settings[team_goals]', '0', id: nil %><%= check_box_tag 'settings[team_goals]', '1', s.enabled?('team_goals') %>
+    <em class="info"><%= l(:text_team_planning_use_team_goals) %></em></p>
   <p><label for="settings_reminder_enabled"><%= l(:label_team_planning_reminder) %></label>
     <%= hidden_field_tag 'settings[reminder_enabled]', '0', id: nil %><%= check_box_tag 'settings[reminder_enabled]', '1', s.enabled?('reminder_enabled') %></p>
   <p><label for="settings_reminder_time"><%= l(:label_team_planning_reminder_time) %></label>

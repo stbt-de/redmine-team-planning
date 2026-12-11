@@ -79,7 +79,7 @@ module RedmineTeamPlanning
     end
 
     def reminder_due?(now = Time.current)
-      return false unless Settings.enabled?('reminder_enabled')
+      return false unless Settings.team_page? && Settings.enabled?('reminder_enabled')
       return false if round.reminded_at.present?
 
       offset, hour = Settings::REMINDER_TIMES.fetch(Settings['reminder_time'], Settings::REMINDER_TIMES['eve16'])

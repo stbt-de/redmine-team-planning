@@ -6,11 +6,29 @@ with a short review, and the team meeting shows all plans side by side – by pe
 project. Issues stay Redmine issues: status, assignee and comments change through Redmine,
 with Redmine's permissions and workflows.
 
+- **Two pages** – *My week* shows one period in detail (what matters, then per
+  project ongoing topics, issues and points) and is where you edit during the week;
+  from there a button opens the board across several weeks. *Team* shows everyone's
+  running period with a link to their week, optional team goals and the meeting
+  notes – switch the page off in the plugin settings if everyone plans on their own.
+- **My week** – change the list of what matters right there, add an existing issue
+  of a project (search by number or subject) or create a new one, add a project
+  that is not part of the week yet, and keep review and notes as you go. Everything
+  is saved without closing the period.
 - **Board** – backlog, the current period, the next three periods and *Later* as
   columns. Drag issues between them, reorder within a column, or use the *⋯* menu
-  (also on touch devices). The number of issues is the key figure: each period has a
-  limit per person; above it the column is marked as overfull, but nothing is blocked.
-  Hours can be planned per issue with one click, optionally.
+  (also on touch devices). Hours can be planned per issue with one click, optionally.
+- **By project** – inside a period the plan is grouped by main project (the top-level
+  project), always in the same order: ongoing topics, issues, points. An issue lands
+  with its main project by itself, whatever subproject it is in.
+- **Points** – free notes without an issue, per period and main project: a question, an
+  idea, a reminder. The last field is always free, so Tab creates the next point.
+  Tick a point off, or turn it into an issue in a side panel – assigned to yourself
+  (it replaces the point in the period), to someone in the project (it stays as a
+  reference) or to nobody (pool). Open points move on to the next period.
+- **Limit (optional)** – each period can have a limit of issues per person; above it
+  the column is marked as overfull, but nothing is blocked. Switch it off in the plugin
+  settings if you do not plan by number of issues.
 - **Pool** – the backlog switches between *Mine* and *Pool*: unassigned open issues
   changed in the last months. Dragging one into a period assigns it.
 - **Ongoing topics** – recurring work (social media, maintenance) sits in its own slim
@@ -18,31 +36,40 @@ with Redmine's permissions and workflows.
   Drag an issue in to make it an ongoing topic, drag it out to make it a normal task.
 - **Long-running issues** – mark an issue as long-running, optionally with a target
   week; it moves on without asking. Issues carried over three times ask once what to do.
-- **Absence** – days of absence per period lower the limit proportionally.
+- **Absence** – days of absence per period, shown as a note on the period; with the
+  limit switched on they lower it proportionally.
 - **Ticking off with completion actions** – ticking an issue off means *my part is done*.
   Configurable actions decide what happens to the issue, e.g. *Invoice*: status
   *For Billing*, assigned to whoever has the role *Billing* in the project, with a comment
   "Done in week 48, 3.5 h logged". Actions the workflow does not allow are disabled with
   the reason. *Undo* restores status and assignee.
-- **Closing a period** – summary (done, continuing on purpose, to decide, hours logged),
-  one decision per open issue (next period, backlog, close), a short review (went well,
-  less well, what we change), personal notes and the focus for the next period. Under five
-  minutes. Reviews and notes use Redmine's text formatting (Markdown or Textile, `#123`
-  links), notes with the usual editor toolbar.
+- **Week change** – closing the running period and planning the next one on a single
+  page, in five sections with a bar that stays in view: *Review* (what was done per
+  project, went well / less well / what we change), *Open items* (open issues, points
+  and ongoing topics per project; everything moves on to the next period by default –
+  change only the exceptions: backlog, close, done, end an ongoing topic, and note what
+  was done on it), *Important* (a short list of what matters in the new
+  period; points from the last one can be taken over with a click), *Plan* (the board with
+  the backlog and the new period) and *Outlook* (the next four weeks, personal notes).
+  Everything is saved as a draft while you type; the period is only closed with the button
+  at the end, and every section can be marked as done. Reviews and notes use Redmine's
+  text formatting (Markdown or Textile, `#123` links), notes with the usual editor toolbar.
 - **Earlier periods** – step back through closed periods right on the board (‹ ›), or open
-  a period's page: summary, every issue with its result and hours, the focus, the review
+  a period's page: summary, every issue and point with its result and hours, what mattered, the review
   (went well, less well, what we change), personal notes and the notes of the team meetings
   held in that period – all editable afterwards by the owner or a project lead. *Earlier periods* lists them all with the first lines of each review.
 - **Closings** – who has closed their period: for each week, everyone with *closed on …*
   (linking to the period's review), *not closed yet*, *behind since KW 46* or *runs until
   KW 49* for longer periods. Those who still have to close come first. Opens on the week
   before the next team meeting; ‹ › steps through other weeks.
-- **Team meeting** – all plans by person or by project (customer), with who is prepared,
-  the last review, focus, load and what to talk about; meeting notes for topics that
+- **Team** – all plans by person or by project, optional team goals for the week, who is prepared,
+  the last review, what matters, load and what to talk about; meeting notes for topics that
   belong to nobody; an email reminder the day before to everyone not prepared yet.
-- **My page block "Planning"** – the issues of the period with a tick box and quick time
-  logging (+0.5, +1, +2 or a number and Enter; comment, activity and day on demand).
-  Step back to the previous period to log time late.
+- **My page block "Planning"** – the running period per project: what matters, ongoing
+  topics, issues with a tick box and quick time logging (+0.5, +1, +2 or a number and
+  Enter; comment, activity and day on demand) and points. Find an issue across all
+  projects and plan it, or add one at a project. Step back to the previous period to
+  log time late.
 
 *Planning*, *Team meeting* and *Closings* are tabs at the top of every page (the latter two
 for everyone who plans themselves).
@@ -71,11 +98,11 @@ next periods.
 
 ![My page block](docs/screenshots/my-page-block.png)
 
-**Closing a period** – summary, one decision per open issue, review and focus.
+**Week change** – review, open items, what matters, the plan and the outlook on one page.
 
 ![Closing a period](docs/screenshots/close.png)
 
-**Earlier period** – summary, issues with results, focus, meeting notes and review.
+**Earlier period** – summary, issues with results, what mattered, meeting notes and review.
 
 ![Closed period](docs/screenshots/period.png)
 
@@ -134,7 +161,7 @@ this first, because the completion actions refer to statuses and roles:
 - **A role for whoever invoices** (e.g. *Billing*): *Administration → Roles and
   permissions → New role*, with *Issues can be assigned to this role* (on by default),
   *View issues*, *Edit issues* and *Add notes*. Add the
-  person with this role to the projects (or to the parent customer project with
+  person with this role to the projects (or to the parent project with
   inheritance). The action then assigns the issue to whoever has the role in the issue's
   project.
 - **Workflow**: *Administration → Workflow* – the roles that tick off must be allowed to

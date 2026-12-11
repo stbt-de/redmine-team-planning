@@ -1,112 +1,289 @@
-<% html_title l(:button_team_planning_close_period, period: @closing.period.label) %>
-<% period = @closing.period %>
-<% next_period = @closing.next_period %>
-<% items = @closing.items %>
-<% done_items = @closing.done_items %>
-<% open_items = @closing.open_items %>
-<% automatic = @closing.automatic_items %>
-<% standings = @planner.standings %>
-<% unplanned = items.count { |i| i.origin == 'unplanned' && @planner.done?(i) } %>
-<% booked = @planner.booked_hours(period) %>
-<% outside = @planner.booked_outside(period) %>
-<%= render 'tabs', current: :board %>
+<%# Wochenwechsel: den laufenden Zeitraum abschließen und den nächsten planen,
+    auf einer Seite in fünf Abschnitten (Rückblick, Offenes, Wichtig, Plan,
+    Ausblick). Die Leiste mit den Abschnitten bleibt beim Scrollen stehen.
+    Alles wird als Zwischenstand gespeichert (Knopf und automatisch beim
+    Tippen); abgeschlossen wird erst mit dem Knopf am Ende.
+
+    Die Felder stehen außerhalb des Formulars und hängen über form="…" daran:
+    das Board im Abschnitt "Plan" bringt eigene Formulare mit. %>
+<%
+  period = @closing.period
+  next_period = @closing.next_period
+  up = team_planning_user_param(@user)
+  form_id = 'tp-close-form'
+  title = l(:label_team_planning_week_change_of, period: period.label, next: next_period.label)
+  done_items = @closing.done_items
+  open_items = @closing.open_items
+  automatic = @closing.automatic_items
+  done_points = @closing.done_points
+  open_points = @closing.open_points
+  standings = @planner.standings
+  decisions = @closing.decisions
+  point_decisions = @closing.point_decisions
+  ending = @closing.ending_standings
+  sections_done = period.sections_done
+  booked = @planner.booked_hours(period)
+  outside = @planner.booked_outside(period)
+  main_project = ->(project) { @planner.main_project_for(project) }
+  by_name = ->(hash) { hash.sort_by { |project, _| project.name.downcase } }
+  # Rückblick je Projekt: nur Erledigtes
+  review_groups = Hash.new { |hash, key| hash[key] = { items: [], points: [] } }
+  done_items.each { |item| review_groups[main_project.call(item.issue.project)][:items] << item }
+  done_points.each { |point| review_groups[main_project.call(point.project)][:points] << point }
+  # Offenes je Projekt: Dauerthemen (laufen weiter oder enden), Tickets und Stichpunkte
+  open_groups = Hash.new { |hash, key| hash[key] = { standings: [], items: [], points: [] } }
+  standings.each { |standing| open_groups[main_project.call(standing.issue.project)][:standings] << standing }
+  open_items.each { |item| open_groups[main_project.call(item.issue.project)][:items] << item }
+  open_points.each { |point| open_groups[main_project.call(point.project)][:points] << point }
+  sections = [[:review, l(:label_team_planning_section_review)], [:open, l(:label_team_planning_section_open)],
+              [:important, l(:label_team_planning_section_important)], [:plan, l(:label_team_planning_section_plan)],
+              [:outlook, l(:label_team_planning_section_outlook)]]
+  last_important = period.important_points
+  important = next_period.important_points
+  outlook = next_period.outlook.presence || period.outlook
+%>
+<% html_title title %>
+<%= render 'tabs', current: :week %>
 
 <div class="contextual tp-tools">
   <%= team_planning_person_select(@user, controller: 'team_planning', action: 'close') %>
   <span class="tp-timer" data-tp-timer title="<%= l(:text_team_planning_timer) %>">0:00 min</span>
 </div>
-<h2><%= l(:button_team_planning_close_period, period: period.label) %></h2>
-<p class="tp-sub"><%= @user.name %> · <%= period.range_label %> · <%= l(:text_team_planning_then_plan, period: next_period.label) %></p>
+<h2><%= l(:label_team_planning_week_change) %> <span class="tp-h-sub"><%= period.label %> → <%= next_period.label %></span></h2>
+<p class="tp-sub"><%= @user.name %> · <%= l(:text_team_planning_week_change_sub) %></p>
 
 <% if @planner.editable? %>
   <% if period.last_workday >= User.current.today %>
     <p class="tp-info"><%= l(:text_team_planning_still_running, period: period.label, date: period.last_workday.strftime('%-d.%-m.')) %></p>
   <% end %>
 
-  <%= form_tag(team_planning_close_path(team_planning_user_param(@user)), class: 'tp-close-form', data: { tp_close: true }) do %>
-    <div class="tp-close-grid">
-      <section class="tp-panel">
-        <h3><%= l(:label_team_planning_balance) %></h3>
-        <div class="tp-stats">
-          <div class="tp-stat"><b><%= done_items.size %></b><span><%= l(:label_team_planning_stat_done) %><%= ", #{l(:label_team_planning_stat_unplanned, count: unplanned)}" if unplanned.positive? %></span></div>
-          <div class="tp-stat"><b><%= automatic.size + standings.size %></b><span><%= l(:label_team_planning_stat_continuing) %></span></div>
-          <div class="tp-stat"><b><%= open_items.size %></b><span><%= l(:label_team_planning_stat_to_decide) %></span></div>
-          <div class="tp-stat"><b><%= team_planning_hours(booked) %></b><span><%= l(:label_team_planning_stat_booked) %></span></div>
-        </div>
-        <p class="tp-hint"><%= l(:text_team_planning_booked_all, range: period.range_label) %><%= ", #{l(:label_team_planning_outside, hours: team_planning_hours(outside))}" if outside.positive? %>.</p>
-        <div class="tp-list">
-          <% done_items.each do |item| %>
-            <div class="tp-list-row"><%= team_planning_project_mark(item.issue.project) %><span class="tp-t"><%= link_to item.issue.subject, issue_path(item.issue) %><small>#<%= item.issue.id %><%= " · #{l(:label_team_planning_unplanned)}" if item.origin == 'unplanned' %></small></span><span class="tp-num"><%= team_planning_hours(@planner.booked_for(item.issue, period)) %></span></div>
-          <% end %>
-          <% if done_items.empty? %><p class="tp-hint"><%= l(:text_team_planning_nothing_done) %></p><% end %>
-        </div>
-      </section>
+  <%= form_tag(team_planning_close_path(up), id: form_id, class: 'tp-close-form',
+               data: { tp_close: true, draft_url: team_planning_close_draft_path(up) }) do %>
+    <%= hidden_field_tag :wk, '1', id: nil %>
+  <% end %>
 
-      <section class="tp-panel">
-        <div class="tp-panel-head">
-          <h3><%= l(:label_team_planning_open_what_next) %></h3>
-          <% if open_items.size > 1 %><button type="button" class="tp-btn tp-btn-sm" data-tp-decide-all="next"><%= l(:label_team_planning_all_to, period: next_period.label) %></button><% end %>
-        </div>
-        <div class="tp-list">
-          <% open_items.each do |item| %>
-            <div class="tp-list-row">
-              <%= team_planning_project_mark(item.issue.project) %>
-              <span class="tp-t"><%= link_to item.issue.subject, issue_path(item.issue) %><small>#<%= item.issue.id %> · <%= item.issue.status.name %><%= " · #{l(:label_team_planning_carried_times, count: @planner.carries(item.issue))}" if @planner.carries(item.issue).positive? %> · <%= team_planning_hours(@planner.booked_for(item.issue, period)) %></small></span>
-              <span class="tp-seg" role="radiogroup" aria-label="<%= l(:label_team_planning_decision_for, issue: "##{item.issue.id}") %>">
-                <% { 'next' => next_period.label, 'backlog' => l(:label_team_planning_backlog), 'close' => l(:button_close) }.each do |value, label| %>
-                  <label><input type="radio" name="decisions[<%= item.issue.id %>]" value="<%= value %>" required<%= ' checked' if params.dig(:decisions, item.issue.id.to_s) == value %>><span><%= label %></span></label>
-                <% end %>
-              </span>
+  <nav class="tp-flow-nav" data-tp-flow-nav aria-label="<%= l(:label_team_planning_sections) %>">
+    <% sections.each_with_index do |(key, label), index| %>
+      <% done = sections_done.include?(key.to_s) %>
+      <a href="#tp-s-<%= key %>" class="tp-flow-link<%= ' is-done' if done %>" data-section="<%= key %>">
+        <span class="tp-flow-title"><%= index + 1 %> · <%= label %></span>
+        <span class="tp-flow-state" data-done="<%= l(:label_team_planning_section_done) %>" data-open="<%= l(:label_team_planning_section_todo) %>"><%= done ? l(:label_team_planning_section_done) : l(:label_team_planning_section_todo) %></span>
+      </a>
+    <% end %>
+    <span class="tp-flow-progress tp-num" data-tp-progress data-template="<%= l(:text_team_planning_sections_progress) %>"><%= l(:text_team_planning_sections_progress).sub('%{count}', sections_done.size.to_s) %></span>
+  </nav>
+
+  <%# --- 1 · Rückblick ------------------------------------------------------ %>
+  <section class="tp-flow-section" id="tp-s-review">
+    <div class="tp-flow-head">
+      <h3>1 · <%= l(:label_team_planning_review_of, period: period.label) %> <span class="tp-hint"><%= period.range_label %> · <%= l(:text_team_planning_section_review_hint) %></span></h3>
+      <label class="tp-done-toggle"><%= check_box_tag 'done[]', 'review', sections_done.include?('review'), id: 'tp-done-review', form: form_id %><span class="tp-done-off"><%= l(:button_team_planning_mark_done) %></span><span class="tp-done-on"><%= l(:label_team_planning_section_done) %></span></label>
+    </div>
+    <div class="tp-flow-cols">
+      <div class="tp-panel">
+        <p class="tp-balance tp-num">
+          <strong><%= l(:text_team_planning_balance_done, issues: done_items.size, points: done_points.size) %></strong>
+          · <%= l(:label_team_planning_booked, hours: team_planning_hours(booked)) %><%= ", #{l(:label_team_planning_outside, hours: team_planning_hours(outside))}" if outside.positive? %>
+          <% if period.absence_days.positive? %> · <%= l(:label_team_planning_absent, count: period.absence_days) %><% end %>
+        </p>
+        <% if last_important.any? %>
+          <h4><%= l(:label_team_planning_important_was, period: period.label) %></h4>
+          <ul class="tp-plain-list"><% last_important.each do |point| %><li><%= point %></li><% end %></ul>
+        <% end %>
+        <% by_name.call(review_groups).each do |project, group| %>
+          <h4><%= team_planning_project_mark(project) %> <%= project.name %></h4>
+          <% if group[:items].any? %>
+            <div class="tp-group-k"><%= l(:label_issue_plural) %></div>
+            <div class="tp-list">
+              <% group[:items].each do |item| %>
+                <div class="tp-list-row"><span class="tp-t"><%= link_to item.issue.subject, issue_path(item.issue) %><small>#<%= item.issue.id %><%= " · #{l(:label_team_planning_unplanned)}" if item.origin == 'unplanned' %></small></span><span class="tp-num"><%= team_planning_hours(@planner.booked_for(item.issue, period)) %></span></div>
+              <% end %>
             </div>
           <% end %>
-          <% if open_items.empty? %><p class="tp-hint"><%= l(:text_team_planning_nothing_open) %></p><% end %>
-        </div>
-        <% if automatic.any? || standings.any? %>
-          <div class="tp-k"><%= l(:label_team_planning_continues_to, period: next_period.label) %></div>
+          <% if group[:points].any? %>
+            <div class="tp-group-k"><%= l(:label_team_planning_points) %></div>
+            <div class="tp-list">
+              <% group[:points].each do |point| %>
+                <div class="tp-list-row"><span class="tp-t"><%= point.text %></span></div>
+              <% end %>
+            </div>
+          <% end %>
+        <% end %>
+        <% if review_groups.empty? %><p class="tp-banner tp-nothing-done"><%= l(:text_team_planning_nothing_checked, period: period.label) %></p><% end %>
+      </div>
+      <div class="tp-panel tp-review-fields">
+        <% { good: [:label_team_planning_review_good_q, period.review_good], bad: [:label_team_planning_review_bad_q, period.review_bad],
+             change: [:label_team_planning_review_change_q, period.review_change] }.each do |field, (label, value)| %>
+          <p><label for="review_<%= field %>"><%= l(label) %></label><%= text_area_tag "review[#{field}]", params.dig(:review, field) || value, id: "review_#{field}", rows: 3, form: form_id %></p>
+        <% end %>
+        <p class="tp-hint"><%= l(:text_team_planning_review_hint) %></p>
+      </div>
+    </div>
+  </section>
+
+  <%# --- 2 · Offenes -------------------------------------------------------- %>
+  <section class="tp-flow-section" id="tp-s-open">
+    <div class="tp-flow-head">
+      <h3>2 · <%= l(:label_team_planning_open_and_standing_of, period: period.label) %> <span class="tp-hint"><%= l(:text_team_planning_section_open_hint, period: next_period.label) %></span></h3>
+      <label class="tp-done-toggle"><%= check_box_tag 'done[]', 'open', sections_done.include?('open'), id: 'tp-done-open', form: form_id %><span class="tp-done-off"><%= l(:button_team_planning_mark_done) %></span><span class="tp-done-on"><%= l(:label_team_planning_section_done) %></span></label>
+    </div>
+    <div class="tp-panel">
+      <% by_name.call(open_groups).each do |project, group| %>
+        <h4><%= team_planning_project_mark(project) %> <%= project.name %></h4>
+        <%# Dauerthemen: laufen weiter (Vorgabe) oder enden; dazu optional, was gemacht wurde %>
+        <% if group[:standings].any? %>
+          <div class="tp-group-k"><%= l(:label_team_planning_standing_plural) %></div>
           <div class="tp-list">
-            <% standings.each do |standing| %>
-              <div class="tp-list-row">
-                <%= team_planning_project_mark(standing.issue.project) %>
-                <span class="tp-t"><%= link_to standing.issue.subject, issue_path(standing.issue) %><small><%= l(:label_team_planning_standing) %> · <%= team_planning_hours(@planner.booked_for(standing.issue, period)) %></small></span>
-                <label class="tp-check-label"><input type="checkbox" name="end_standing[]" value="<%= standing.issue_id %>"> <%= l(:label_team_planning_end_standing_short) %></label>
+            <% group[:standings].each do |standing| %>
+              <% ends = ending.include?(standing.issue_id) %>
+              <div class="tp-list-row tp-standing-row">
+                <span class="tp-t"><%= link_to standing.issue.subject, issue_path(standing.issue) %><small>#<%= standing.issue.id %> · <%= l(:label_team_planning_booked_in, hours: team_planning_hours(@planner.booked_for(standing.issue, period)), period: period.label) %></small></span>
+                <span class="tp-seg" role="radiogroup" aria-label="<%= l(:label_team_planning_decision_for, issue: "##{standing.issue.id}") %>">
+                  <% { 'keep' => l(:label_team_planning_standing_continues), 'end' => l(:label_team_planning_end_standing_short) }.each do |value, label| %>
+                    <label><%= radio_button_tag "standing[#{standing.issue_id}]", value, ends == (value == 'end'), id: nil, form: form_id %><span><%= label %></span></label>
+                  <% end %>
+                </span>
+                <%= text_field_tag "standing_notes[#{standing.issue_id}]", period.standing_note(standing.issue_id), id: nil, form: form_id, class: 'tp-standing-note',
+                                   placeholder: l(:text_team_planning_standing_note_placeholder), 'aria-label': "#{standing.issue.subject}: #{l(:text_team_planning_standing_note_placeholder)}" %>
               </div>
-            <% end %>
-            <% automatic.each do |item| %>
-              <div class="tp-list-row"><%= team_planning_project_mark(item.issue.project) %><span class="tp-t"><%= link_to item.issue.subject, issue_path(item.issue) %><small><%= item.until_on ? l(:label_team_planning_long_until, week: item.until_on.cweek) : l(:label_team_planning_long) %> · <%= team_planning_hours(@planner.booked_for(item.issue, period)) %></small></span></div>
             <% end %>
           </div>
         <% end %>
-      </section>
+        <% if group[:items].any? %>
+          <div class="tp-group-k"><%= l(:label_issue_plural) %></div>
+          <div class="tp-list">
+            <% group[:items].each do |item| %>
+              <div class="tp-list-row">
+                <span class="tp-t"><%= link_to item.issue.subject, issue_path(item.issue) %><small>#<%= item.issue.id %> · <%= item.issue.status.name %><%= " · #{l(:label_team_planning_carried_times, count: @planner.carries(item.issue))}" if @planner.carries(item.issue).positive? %> · <%= team_planning_hours(@planner.booked_for(item.issue, period)) %></small></span>
+                <span class="tp-seg" role="radiogroup" aria-label="<%= l(:label_team_planning_decision_for, issue: "##{item.issue.id}") %>">
+                  <% { 'next' => next_period.label, 'backlog' => l(:label_team_planning_backlog), 'close' => l(:button_close) }.each do |value, label| %>
+                    <label><%= radio_button_tag "decisions[#{item.issue.id}]", value, decisions[item.issue_id] == value, id: nil, form: form_id %><span><%= label %></span></label>
+                  <% end %>
+                </span>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+        <% if group[:points].any? %>
+          <div class="tp-group-k"><%= l(:label_team_planning_points) %></div>
+          <div class="tp-list">
+            <% group[:points].each do |point| %>
+              <div class="tp-list-row">
+                <span class="tp-t"><%= point.text %><% if point.carries.positive? %><small><%= l(:label_team_planning_carried_times, count: point.carries) %></small><% end %></span>
+                <span class="tp-seg" role="radiogroup" aria-label="<%= l(:label_team_planning_decision_for, issue: point.text) %>">
+                  <% { 'next' => next_period.label, 'done' => l(:label_team_planning_done) }.each do |value, label| %>
+                    <label><%= radio_button_tag "points[#{point.id}]", value, point_decisions[point.id] == value, id: nil, form: form_id %><span><%= label %></span></label>
+                  <% end %>
+                </span>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+      <% if open_groups.empty? %><p class="tp-hint"><%= l(:text_team_planning_nothing_open) %></p><% end %>
+      <% if automatic.any? %>
+        <p class="tp-hint tp-flow-note"><%= l(:text_team_planning_longs_continue, period: next_period.label, count: automatic.size) %></p>
+      <% end %>
+    </div>
+  </section>
 
-      <section class="tp-panel tp-wide">
-        <div class="tp-panel-head"><h3><%= l(:label_team_planning_review) %></h3><span class="tp-hint"><%= l(:text_team_planning_review_hint) %></span></div>
-        <div class="tp-retro">
-          <% { good: :label_team_planning_review_good, bad: :label_team_planning_review_bad, change: :label_team_planning_review_change }.each do |field, label| %>
-            <p><label for="review_<%= field %>"><%= l(label) %></label><%= text_area_tag "review[#{field}]", params.dig(:review, field), id: "review_#{field}", rows: 4 %></p>
+  <%# --- 3 · Wichtig -------------------------------------------------------- %>
+  <section class="tp-flow-section" id="tp-s-important">
+    <div class="tp-flow-head">
+      <h3>3 · <%= l(:label_team_planning_important_in, period: next_period.label) %> <span class="tp-hint"><%= l(:text_team_planning_section_important_hint) %></span></h3>
+      <label class="tp-done-toggle"><%= check_box_tag 'done[]', 'important', sections_done.include?('important'), id: 'tp-done-important', form: form_id %><span class="tp-done-off"><%= l(:button_team_planning_mark_done) %></span><span class="tp-done-on"><%= l(:label_team_planning_section_done) %></span></label>
+    </div>
+    <div class="tp-flow-cols is-wide-left">
+      <div class="tp-panel">
+        <% if last_important.any? %>
+          <div class="tp-group-k"><%= l(:label_team_planning_important_was, period: period.label) %> – <%= l(:text_team_planning_important_take_hint) %></div>
+          <div class="tp-list tp-take-list">
+            <% last_important.each do |point| %>
+              <div class="tp-list-row"><span class="tp-t"><%= point %></span>
+                <button type="button" class="tp-btn tp-btn-sm" data-tp-take="<%= point %>" aria-pressed="<%= important.include?(point) %>"
+                        data-take="<%= l(:button_team_planning_take) %>" data-taken="<%= l(:label_team_planning_taken) %>"><%= important.include?(point) ? l(:label_team_planning_taken) : l(:button_team_planning_take) %></button></div>
+            <% end %>
+          </div>
+          <div class="tp-group-k"><%= next_period.label %></div>
+        <% end %>
+        <div class="tp-rows tp-important" data-tp-rows>
+          <% (important + ['']).each do |point| %>
+            <div class="tp-row"><input type="text" name="important[]" value="<%= point %>" form="<%= form_id %>" maxlength="300" autocomplete="off"
+                                       aria-label="<%= l(:label_team_planning_important_point) %>"<%= raw(%( placeholder="#{ERB::Util.h(l(:text_team_planning_next_point))}")) if point.blank? %>></div>
+          <% end %>
+          <template><div class="tp-row"><input type="text" name="important[]" form="<%= form_id %>" maxlength="300" autocomplete="off"
+                                               aria-label="<%= l(:label_team_planning_important_point) %>" placeholder="<%= l(:text_team_planning_next_point) %>"></div></template>
+        </div>
+      </div>
+      <div class="tp-panel">
+        <p><label for="deep_dive"><%= l(:label_team_planning_deep_dive) %></label>
+          <%= text_area_tag :deep_dive, params[:deep_dive] || next_period.deep_dive, id: 'deep_dive', rows: 4, form: form_id, class: 'tp-wide-field' %></p>
+      </div>
+    </div>
+  </section>
+
+  <%# --- 4 · Plan ----------------------------------------------------------- %>
+  <section class="tp-flow-section" id="tp-s-plan">
+    <div class="tp-flow-head">
+      <h3>4 · <%= l(:label_team_planning_plan_for, period: next_period.label) %> <span class="tp-hint"><%= next_period.range_label %> · <%= l(:text_team_planning_section_plan_hint) %></span></h3>
+      <label class="tp-done-toggle"><%= check_box_tag 'done[]', 'plan', sections_done.include?('plan'), id: 'tp-done-plan', form: form_id %><span class="tp-done-off"><%= l(:button_team_planning_mark_done) %></span><span class="tp-done-on"><%= l(:label_team_planning_section_done) %></span></label>
+    </div>
+    <% if open_items.any? || open_points.any? || automatic.any? %>
+      <div class="tp-panel tp-carried" data-tp-carried>
+        <div class="tp-group-k"><%= l(:label_team_planning_carried_from, period: period.label) %></div>
+        <div class="tp-carried-rows">
+          <% automatic.each do |item| %>
+            <span class="tp-carried-row"><%= team_planning_project_mark(item.issue.project) %> <%= item.issue.subject %> <small>#<%= item.issue.id %> · <%= l(:label_team_planning_long) %></small></span>
+          <% end %>
+          <% open_items.each do |item| %>
+            <span class="tp-carried-row" data-tp-carried-row="decisions[<%= item.issue.id %>]"<%= ' hidden' unless decisions[item.issue_id] == 'next' %>><%= team_planning_project_mark(item.issue.project) %> <%= item.issue.subject %> <small>#<%= item.issue.id %></small></span>
+          <% end %>
+          <% open_points.each do |point| %>
+            <span class="tp-carried-row" data-tp-carried-row="points[<%= point.id %>]"<%= ' hidden' unless point_decisions[point.id] == 'next' %>><%= team_planning_project_mark(point.project) %> <%= point.text %> <small><%= l(:label_team_planning_point) %></small></span>
           <% end %>
         </div>
-        <p class="tp-hint tp-round-hint"><%= l(:text_team_planning_notes_in_round) %> <%= link_to l(:button_team_planning_open_round), team_planning_team_path %></p>
-        <p><label for="focus"><%= l(:label_team_planning_focus_for, period: next_period.label) %></label><%= text_field_tag :focus, params[:focus] || next_period.focus, id: 'focus', class: 'tp-wide-field', placeholder: l(:text_team_planning_focus_placeholder) %></p>
-      </section>
-
-      <section class="tp-panel tp-wide tp-personal-notes">
-        <div class="tp-panel-head"><h3><label for="notes"><%= l(:label_team_planning_personal_notes) %></label></h3><span class="tp-hint"><%= l(:text_team_planning_personal_notes_hint) %></span></div>
-        <%= text_area_tag :notes, params[:notes] || period.notes, id: 'notes', rows: 5, class: 'tp-wide-field wiki-edit', placeholder: l(:text_team_planning_personal_notes_placeholder) %>
-        <%= wikitoolbar_for 'notes' %>
-      </section>
+        <p class="tp-hint"><%= l(:text_team_planning_carried_hint) %></p>
+      </div>
+    <% end %>
+    <div id="team-planning-board" data-board-url="<%= team_planning_board_path(up.merge(partial: 'board', view: 'next')) %>">
+      <%= render partial: 'team_planning/board', locals: { planner: @planner, only_next: true } %>
     </div>
-    <p class="tp-close-actions">
-      <span class="tp-hint" data-tp-missing data-template="<%= l(:text_team_planning_decisions_left) %>"></span>
-      <%= submit_tag l(:button_team_planning_close_and_open, period: next_period.label), class: 'tp-btn tp-btn-primary', name: nil %>
-    </p>
-  <% end %>
+  </section>
+
+  <%# --- 5 · Ausblick ------------------------------------------------------- %>
+  <section class="tp-flow-section" id="tp-s-outlook">
+    <div class="tp-flow-head">
+      <h3>5 · <%= l(:label_team_planning_section_outlook) %> <span class="tp-hint"><%= l(:text_team_planning_section_outlook_hint) %></span></h3>
+      <label class="tp-done-toggle"><%= check_box_tag 'done[]', 'outlook', sections_done.include?('outlook'), id: 'tp-done-outlook', form: form_id %><span class="tp-done-off"><%= l(:button_team_planning_mark_done) %></span><span class="tp-done-on"><%= l(:label_team_planning_section_done) %></span></label>
+    </div>
+    <div class="tp-flow-cols">
+      <div class="tp-panel">
+        <p><label for="outlook"><%= l(:label_team_planning_outlook) %></label>
+          <%= text_area_tag :outlook, params[:outlook] || outlook, id: 'outlook', rows: 6, form: form_id, class: 'tp-wide-field' %></p>
+      </div>
+      <div class="tp-panel tp-personal-notes">
+        <p><label for="notes"><%= l(:label_team_planning_personal_notes_of, period: period.label) %> <span class="tp-hint"><%= l(:text_team_planning_personal_notes_hint) %></span></label>
+          <%= text_area_tag :notes, params[:notes] || period.notes, id: 'notes', rows: 6, form: form_id, class: 'tp-wide-field wiki-edit', placeholder: l(:text_team_planning_personal_notes_placeholder) %></p>
+        <%= wikitoolbar_for 'notes' %>
+      </div>
+    </div>
+  </section>
+
+  <div class="tp-close-actions tp-flow-actions">
+    <span class="tp-hint" data-tp-draft-status data-saved="<%= l(:text_team_planning_draft_saved_at) %>"
+          data-failed="<%= l(:text_team_planning_draft_failed) %>"><%= l(:text_team_planning_draft_hint) %></span>
+    <%= button_tag l(:button_save), type: 'submit', form: form_id, class: 'tp-btn', formaction: team_planning_close_draft_path(up) %>
+    <%= button_tag l(:button_team_planning_close_and_start, period: period.label, next: next_period.label), type: 'submit', form: form_id, class: 'tp-btn tp-btn-primary' %>
+  </div>
+
+  <%= render partial: 'team_planning/templates' %>
 <% else %>
   <p class="tp-banner"><%= l(:text_team_planning_viewing_other, name: @user.firstname) %></p>
 <% end %>
 
 <% history = TeamPlanningPeriod.where(user_id: @user.id).closed.order(starts_on: :desc).limit(12) %>
-<section class="tp-panel">
-  <div class="tp-panel-head"><h3><%= l(:label_team_planning_earlier_reviews) %></h3><% if history.any? %><%= link_to l(:label_team_planning_all_periods), team_planning_periods_path(team_planning_user_param(@user)) %><% end %></div>
+<section class="tp-panel tp-flow-history">
+  <div class="tp-panel-head"><h3><%= l(:label_team_planning_earlier_reviews) %></h3><% if history.any? %><%= link_to l(:label_team_planning_all_periods), team_planning_periods_path(up) %><% end %></div>
   <% history.each_with_index do |past, index| %>
     <details class="tp-review"<%= ' open' if index.zero? %>>
       <summary><%= past.label %> · <%= l(:label_team_planning_done_count, count: past.items.where(result: 'done').count) %> · <%= team_planning_hours(@planner.booked_hours(past)) %></summary>
@@ -115,7 +292,7 @@
           <div><h4><%= l(label) %></h4><%= team_planning_text(past.send(field)) %></div>
         <% end %>
       </div>
-      <p class="tp-review-more"><%= link_to l(:button_team_planning_period_details), team_planning_period_path(past.starts_on.iso8601, team_planning_user_param(@user)) %></p>
+      <p class="tp-review-more"><%= link_to l(:button_team_planning_period_details), team_planning_period_path(past.starts_on.iso8601, up) %></p>
     </details>
   <% end %>
   <% if history.empty? %><p class="tp-hint"><%= l(:text_team_planning_no_reviews) %></p><% end %>

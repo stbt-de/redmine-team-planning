@@ -1,0 +1,45 @@
+<%# Ein Hauptprojekt in einem Zeitraum: Dauerthemen, Tickets, Stichpunkte – immer in
+    dieser Reihenfolge. Die Ticketliste ist auch leer ein Ablageziel.
+    week: Karte auf "Meine Woche" mit "+ Ticket hinzufügen"; added: gerade
+    erst hinzugefügtes Projekt (lässt sich leer wieder entfernen). %>
+<%
+  key = period.starts_on.iso8601
+  project = group.project
+  week = local_assigns[:week]
+  blank = group.standings.empty? && group.items.empty? && group.points.empty? && group.references.empty?
+%>
+<section class="tp-group" aria-label="<%= project.name %>" data-group-project="<%= project.id %>">
+  <h4 class="tp-group-head"><%= team_planning_project_mark(project) %><span><%= project.name %></span>
+    <% if week && editable && blank && local_assigns[:added] %><button type="button" class="tp-link-btn tp-group-remove" data-tp-project-remove="<%= project.id %>"><%= l(:button_team_planning_remove) %></button><% end %></h4>
+  <% if week && blank && editable %><p class="tp-hint tp-group-blank"><%= l(:text_team_planning_group_empty) %></p><% end %>
+
+  <% if group.standings.any? %>
+    <div class="tp-group-k"><%= l(:label_team_planning_standing_plural) %></div>
+    <div class="tp-cards tp-standing-cards" data-location="standing">
+      <% group.standings.each do |standing| %>
+        <%= render partial: 'team_planning/card', locals: { planner: planner, issue: standing.issue, item: nil, location: 'standing', period: (current ? period : nil) } %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if group.items.any? %><div class="tp-group-k"><%= l(:label_issue_plural) %></div><% end %>
+  <div class="tp-cards" data-location="<%= key %>">
+    <% group.items.each do |item| %>
+      <%= render partial: 'team_planning/card', locals: { planner: planner, issue: item.issue, item: item, location: key, period: current ? period : nil } %>
+    <% end %>
+  </div>
+  <% group.references.each do |point| %>
+    <p class="tp-point-ref"><%= link_to "##{point.issue.id} #{point.issue.subject}", issue_path(point.issue) %> <span class="tp-hint"><%= l(:label_team_planning_with, name: point.issue.assigned_to.name) %></span></p>
+  <% end %>
+
+  <% if editable || group.points.any? %>
+    <div class="tp-group-k"><%= l(:label_team_planning_points) %></div>
+    <%= render partial: 'team_planning/points', locals: { points: group.points, period: period, project: project, editable: editable } %>
+  <% end %>
+
+  <% if week && editable %>
+    <div class="tp-group-foot">
+      <button type="button" class="tp-add-btn" data-tp-ticket-add="<%= project.id %>" data-project-name="<%= project.name %>" aria-expanded="false">+ <%= l(:label_team_planning_add_ticket) %></button>
+    </div>
+  <% end %>
+</section>

@@ -1,0 +1,12 @@
+<%# Suche über alle Projekte: ein offenes Ticket finden und in den gezeigten
+    Zeitraum einplanen (Meine Woche und Block auf Meine Seite). Die Treffer
+    füllt team_planning.js; kommt das Projekt im Zeitraum noch nicht vor,
+    erscheint es mit dem Ticket von selbst. %>
+<div class="tp-global-search">
+  <input type="search" class="tp-global-q" autocomplete="off" maxlength="255"
+         placeholder="<%= l(:text_team_planning_ticket_search_all) %>" aria-label="<%= l(:text_team_planning_ticket_search_all) %>">
+  <div class="tp-global-results" data-tp-global-results hidden>
+    <ul class="tp-pick-list"></ul>
+    <p class="tp-hint" hidden><%= l(:text_team_planning_ticket_search_all_none) %></p>
+  </div>
+</div>

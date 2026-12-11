@@ -1,0 +1,62 @@
+<%# Ein offener Zeitraum auf "Meine Woche": Zahlen, dann je Projekt eine
+    Karte mit Dauerthemen, Tickets und Stichpunkten. Trägt dieselben
+    data-* wie das Board, damit Abhaken, Stunden, Menü und Ziehen genauso
+    funktionieren (team_planning.js). extra: Projekte, die auch leer
+    erscheinen ("+ Projekt hinzufügen"). %>
+<%
+  editable = planner.editable?
+  current = period.equal?(planner.periods.first)
+  key = period.starts_on.iso8601
+  groups = planner.groups(period, extra: extra)
+  items = groups.flat_map(&:items)
+  points = groups.flat_map(&:points)
+  done_count = items.count { |item| planner.done?(item) }
+  planned = items.sum { |item| item.planned_hours.to_f }
+  hidden = planner.hidden_count(period)
+  addable = editable ? planner.addable_projects(groups) : []
+  extra_ids = extra.map { |project| planner.main_project_for(project).id }
+%>
+<%= content_tag(:div, class: "tp-board tp-week#{' is-readonly' unless editable}", data: team_planning_board_data(planner, current: period)) do %>
+  <div class="tp-week-stats tp-num">
+    <span><%= l(:label_team_planning_issue_count, count: items.size) %><%= ", #{l(:label_team_planning_done_count, count: done_count)}" if current %></span>
+    <span><%= l(:label_team_planning_point_count, count: points.size) %></span>
+    <% if current %>
+      <% outside = planner.booked_outside(period) %>
+      <span title="<%= l(:text_team_planning_booked_hint, name: planner.user.name, range: period.range_label) %>"><%= l(:label_team_planning_booked, hours: team_planning_hours(planner.booked_hours(period))) %><%= ", #{l(:label_team_planning_outside, hours: team_planning_hours(outside))}" if outside.positive? %></span>
+    <% end %>
+    <% if planned.positive? %><span><%= l(:label_team_planning_planned, hours: team_planning_hours(planned)) %></span><% end %>
+    <% if hidden.positive? %><span><%= l(:label_team_planning_hidden, count: hidden) %></span><% end %>
+    <button type="button" class="tp-absence<%= ' has' if period.absence_days.positive? %>" data-tp-absence="<%= key %>"
+            data-days="<%= period.absence_days %>" data-workdays="<%= period.workdays %>"
+            data-url="<%= team_planning_absence_path(key, team_planning_user_param(planner.user)) %>"<%= ' disabled' unless editable %>>
+      <%= period.absence_days.positive? ? l(:label_team_planning_absent, count: period.absence_days) : l(:label_team_planning_absence) %>
+    </button>
+  </div>
+
+  <% if editable %><%= render partial: 'team_planning/ticket_search' %><% end %>
+
+  <div class="tp-week-grid">
+    <% groups.each do |group| %>
+      <%= render partial: 'team_planning/group', locals: { planner: planner, group: group, period: period, current: current, editable: editable,
+                                                           week: true, added: extra_ids.include?(group.project.id) } %>
+    <% end %>
+    <% if groups.empty? && !editable %><p class="tp-hint"><%= l(:text_team_planning_period_blank) %></p><% end %>
+
+    <% if editable %>
+      <section class="tp-project-add" aria-label="<%= l(:label_team_planning_add_project) %>">
+        <button type="button" class="tp-add-btn" data-tp-project-add aria-expanded="false">+ <%= l(:label_team_planning_add_project) %></button>
+        <p class="tp-hint"><%= l(:text_team_planning_add_project_hint) %></p>
+        <div class="tp-project-pick" hidden>
+          <input type="search" class="tp-project-filter" autocomplete="off" placeholder="<%= l(:label_team_planning_project_search) %>" aria-label="<%= l(:label_team_planning_project_search) %>">
+          <ul class="tp-pick-list">
+            <% addable.each do |project| %>
+              <li data-name="<%= project.name.downcase %>"><span class="tp-pick-t"><%= project.name %></span>
+                <button type="button" class="tp-btn tp-btn-sm" data-tp-project-pick="<%= project.id %>"><%= l(:button_add) %></button></li>
+            <% end %>
+          </ul>
+          <p class="tp-hint tp-project-none"<%= ' hidden' if addable.any? %>><%= l(:text_team_planning_no_more_projects) %></p>
+        </div>
+      </section>
+    <% end %>
+  </div>
+<% end %>

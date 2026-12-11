@@ -5,19 +5,24 @@
 <% hidden = @planner.hidden_count(period) %>
 <% by_result = items.group_by(&:result) %>
 <% unplanned = items.count { |i| i.origin == 'unplanned' } %>
+<% points = @planner.points(period) %>
 <% older = @planner.older_closed_period(period) %>
 <% newer = @planner.newer_closed_period(period) %>
 <% html_title "#{period.label} · #{@user.name}" %>
-<%= render 'tabs', current: :board %>
+<%= render 'tabs', current: :week %>
 
 <div class="contextual tp-tools">
   <span class="tp-seg" role="group" aria-label="<%= l(:label_team_planning_periods) %>">
     <% if older %><%= link_to "‹ #{older.label}", team_planning_period_path(older.starts_on.iso8601, up), class: 'tp-btn', 'aria-label': l(:label_team_planning_previous_period) %><% end %>
-    <% if newer %><%= link_to "#{newer.label} ›", team_planning_period_path(newer.starts_on.iso8601, up), class: 'tp-btn', 'aria-label': l(:label_team_planning_next_period) %><% end %>
+    <% if newer %>
+      <%= link_to "#{newer.label} ›", team_planning_period_path(newer.starts_on.iso8601, up), class: 'tp-btn', 'aria-label': l(:label_team_planning_next_period) %>
+    <% else %>
+      <%# nach dem letzten abgeschlossenen Zeitraum kommt die laufende Woche %>
+      <%= link_to "#{@planner.current_period.label} ›", team_planning_path(up), class: 'tp-btn', 'aria-label': l(:label_team_planning_next_period) %>
+    <% end %>
   </span>
   <% if @planner.editable? && !@editing %><%= link_to l(:button_edit), team_planning_period_path(period.starts_on.iso8601, up.merge(edit: 1)), class: 'tp-btn' %><% end %>
   <%= link_to l(:label_team_planning_all_periods), team_planning_periods_path(up), class: 'tp-btn' %>
-  <%= link_to l(:button_team_planning_open_board), team_planning_path(up), class: 'tp-btn' %>
 </div>
 
 <h2><%= period.label %></h2>
@@ -50,20 +55,54 @@
           <span class="tp-num"><%= team_planning_hours(@planner.booked_for(item.issue, period)) %></span>
         </div>
       <% end %>
-      <% if items.empty? %><p class="tp-hint"><%= l(:text_team_planning_period_empty) %></p><% end %>
+      <% points.each do |point| %>
+        <div class="tp-list-row">
+          <%= team_planning_project_mark(point.project) %>
+          <span class="tp-t"><%= point.text %><small><%= l(:label_team_planning_point) %></small></span>
+          <% if point.result %><span class="tp-pill tp-result-<%= point.result %>"><%= team_planning_result_label(point.result) %></span><% end %>
+        </div>
+      <% end %>
+      <% if items.empty? && points.empty? %><p class="tp-hint"><%= l(:text_team_planning_period_empty) %></p><% end %>
       <% if hidden.positive? %><p class="tp-hint"><%= l(:label_team_planning_hidden, count: hidden) %></p><% end %>
     </div>
   </section>
 
   <div class="tp-stack">
     <section class="tp-panel">
-      <h3><label for="period_focus"><%= l(:label_team_planning_focus) %></label></h3>
+      <h3><label for="period_important"><%= l(:label_team_planning_important) %></label></h3>
       <% if @editing %>
-        <%= text_field_tag 'period[focus]', period.focus, id: 'period_focus', class: 'tp-wide-field', placeholder: l(:text_team_planning_focus_placeholder) %>
+        <%= text_area_tag 'period[important]', period.important_points.join("\n"), id: 'period_important', rows: 4, class: 'tp-wide-field' %>
+        <p class="tp-hint"><%= l(:text_team_planning_one_per_line) %></p>
+      <% elsif period.important_points.any? %>
+        <ol class="tp-important-read"><% period.important_points.each do |point| %><li><%= point %></li><% end %></ol>
       <% else %>
-        <p><%= period.focus.presence || content_tag(:span, '–', class: 'tp-hint') %></p>
+        <p class="tp-hint">–</p>
       <% end %>
     </section>
+
+    <% { deep_dive: :label_team_planning_deep_dive, outlook: :label_team_planning_outlook }.each do |field, label| %>
+      <% next unless @editing || period.send(field).present? %>
+      <section class="tp-panel">
+        <h3><label for="period_<%= field %>"><%= l(label) %></label></h3>
+        <% if @editing %>
+          <%= text_area_tag "period[#{field}]", period.send(field), id: "period_#{field}", rows: 4, class: 'tp-wide-field' %>
+        <% else %>
+          <%= team_planning_text(period.send(field)) %>
+        <% end %>
+      </section>
+    <% end %>
+
+    <% notes = period.standing_notes_data %>
+    <% if notes.any? %>
+      <section class="tp-panel">
+        <h3><%= l(:label_team_planning_standing_plural) %></h3>
+        <div class="tp-list">
+          <% Issue.visible.where(id: notes.keys).each do |issue| %>
+            <div class="tp-list-row"><span class="tp-t"><%= link_to issue.subject, issue_path(issue) %><small><%= notes[issue.id] %></small></span></div>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
 
     <section class="tp-panel tp-personal-notes">
       <div class="tp-panel-head"><h3><label for="period_notes"><%= l(:label_team_planning_personal_notes) %></label></h3><span class="tp-hint"><%= l(:text_team_planning_personal_notes_hint) %></span></div>

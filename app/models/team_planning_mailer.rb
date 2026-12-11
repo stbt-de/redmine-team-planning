@@ -37,7 +37,7 @@ class TeamPlanningMailer < Mailer
     @user = user
     @editor = editor
     @change = change
-    @url = url_for(controller: 'team_planning', action: 'show')
+    @url = url_for(controller: 'team_planning', action: 'week')
     mail to: user, subject: l(:mail_subject_team_planning_changed, name: editor.name)
   end
 end

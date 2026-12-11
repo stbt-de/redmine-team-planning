@@ -308,3 +308,203 @@ details.tp-review[open] summary { margin-bottom: 12px; }
 .tp-status-list label:has(input:disabled) { color: var(--tp-text-4); }
 
 @media (prefers-reduced-motion: reduce) { .tp-ghost { transform: none; } }
+
+/* =============================================================================
+   Projekt-Gruppen im Zeitraum (0.2)
+   Je Projekt in fester Reihenfolge: Dauerthemen, Tickets, Stichpunkte. Die
+   Gruppen scrollen gemeinsam; Kopf und Fuß der Spalte bleiben stehen.
+   ============================================================================= */
+.tp-col > .tp-groups { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 10px; }
+.tp-group { background: var(--tp-surface); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); padding: 8px; min-width: 0; }
+.tp-group-head, #content .tp-group-head { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 0; border: 0; font-size: 13px; font-weight: 600; }
+.tp-group-head > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-group-k { margin: 8px 0 4px; font-size: 12px; font-weight: 600; color: var(--tp-text-4); }
+.tp-group .tp-cards { padding: 0; gap: 6px; min-height: 12px; border-radius: 6px; }
+.tp-group .tp-cards.tp-drop { outline: 1px dashed var(--tp-text-4); outline-offset: 2px; }
+.tp-group .tp-standing-cards { gap: 2px; }
+.tp-group .tp-card { background: var(--tp-page); }
+.tp-group .tp-card.is-slim { background: transparent; }
+.tp-cards-empty { min-height: 72px; border: 1px dashed var(--tp-line-strong); border-radius: var(--tp-radius); }
+.tp-groups-empty { margin: 0; text-align: center; }
+.tp-point-ref { margin: 6px 0 0; font-size: 13px; }
+.tp-col-foot { display: flex; flex-direction: column; gap: 2px; }
+
+/* Stichpunkte: Haken, Feld, "als Ticket". Das letzte Feld ist immer frei. */
+.tp-points { display: flex; flex-direction: column; gap: 4px; }
+.tp-point { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tp-point .tp-point-text { flex: 1 1 auto; min-width: 0; width: auto; box-sizing: border-box; height: auto; min-height: 28px; padding: 4px 8px; font-size: 13px; }
+.tp-point.is-done .tp-point-text { text-decoration: line-through; color: var(--tp-text-4); }
+.tp-point .tp-point-ticket { flex: none; white-space: nowrap; opacity: 0; }
+.tp-point:hover .tp-point-ticket, .tp-point:focus-within .tp-point-ticket { opacity: 1; }
+.tp-point.is-new .tp-point-ticket { visibility: hidden; }
+.tp-points [hidden] { display: none !important; }
+.tp-points-read { margin: 0; padding-left: 18px; font-size: 13px; }
+.tp-points-read .is-done { text-decoration: line-through; color: var(--tp-text-4); }
+
+/* Seitenleiste: Ticket aus Stichpunkt */
+.tp-drawer-backdrop { position: fixed; inset: 0; z-index: 1003; background: rgba(10,10,10,.35); }
+.tp-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1004; box-sizing: border-box; width: min(440px, 100vw); background: var(--tp-surface); border-left: 1px solid var(--tp-line-strong); box-shadow: var(--tp-shadow-lg); overflow-y: auto; color: var(--tp-text); }
+.tp-drawer-form { display: flex; flex-direction: column; gap: 14px; min-height: 100%; box-sizing: border-box; padding: 20px 24px; margin: 0; }
+.tp-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.tp-drawer h3, #content .tp-drawer h3 { margin: 0; padding: 0; border: 0; font-size: 18px; }
+.tp-drawer p { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.tp-drawer label { font-weight: 600; }
+.tp-drawer label .tp-hint { font-weight: 400; }
+.tp-drawer input[type=text], .tp-drawer select, .tp-drawer textarea { width: 100%; max-width: none; box-sizing: border-box; }
+.tp-drawer-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tp-drawer-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--tp-line); display: flex; justify-content: flex-end; gap: 10px; }
+
+/* =============================================================================
+   Wochenwechsel: eine Seite, fünf Abschnitte, Leiste bleibt beim Scrollen stehen
+   ============================================================================= */
+.tp-close-form { margin: 0; }
+.tp-h-sub { font-weight: 400; color: var(--tp-text-4); }
+.tp-flow-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 10px 0; background: var(--tp-flow-bg, #fff); border-bottom: 1px solid var(--tp-line); overflow-x: auto; }
+.tp-flow-link, a.tp-flow-link:visited { flex: none; display: inline-flex; align-items: baseline; gap: 8px; min-height: 34px; box-sizing: border-box; padding: 6px 12px; border-radius: var(--tp-radius); border: 1px dashed var(--tp-text-4); background: var(--tp-surface); color: var(--tp-text-2); text-decoration: none; }
+a.tp-flow-link:hover { text-decoration: none; background: var(--tp-muted); color: var(--tp-text); }
+.tp-flow-link.is-done, a.tp-flow-link.is-done:visited { border-style: solid; border-color: var(--tp-line-strong); background: var(--tp-muted); color: var(--tp-text); }
+.tp-flow-title { font-weight: 600; white-space: nowrap; }
+.tp-flow-state { font-size: 12px; white-space: nowrap; }
+.tp-flow-progress { margin-left: auto; flex: none; font-size: 13px; color: var(--tp-text-3); }
+/* Sprungziel nicht unter der stehenden Leiste */
+.tp-flow-section { scroll-margin-top: 72px; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--tp-line-strong); }
+.tp-flow-nav + .tp-flow-section { margin-top: 8px; padding-top: 16px; border-top: 0; }
+.tp-flow-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.tp-flow-head h3, #content .tp-flow-head h3 { margin: 0; padding: 0; border: 0; font-size: 1.25em; }
+.tp-flow-head h3 .tp-hint { font-weight: 400; font-size: 13px; }
+.tp-flow-cols { display: grid; gap: 0 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) {
+  .tp-flow-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .tp-flow-cols.is-wide-left { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.tp-flow-section .tp-panel h4, #content .tp-flow-section .tp-panel h4 { display: flex; align-items: center; gap: 6px; margin: 16px 0 4px; padding: 0; border: 0; font-size: 14px; }
+.tp-flow-section .tp-panel > h4:first-child { margin-top: 0; }
+.tp-flow-section .tp-panel p { margin: 0 0 12px; }
+.tp-flow-section .tp-panel p:last-child { margin-bottom: 0; }
+.tp-flow-section .tp-panel label[for] { display: block; font-weight: 600; margin-bottom: 6px; }
+.tp-flow-section .tp-panel label .tp-hint { font-weight: 400; }
+.tp-flow-section textarea, .tp-review-fields textarea { width: 100%; box-sizing: border-box; }
+.tp-balance { margin: 0 0 12px; }
+.tp-plain-list { margin: 0 0 4px; padding-left: 18px; }
+.tp-flow-note { margin-top: 12px; }
+.tp-standing-row .tp-standing-note { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
+.tp-flow-section [hidden] { display: none !important; }
+
+/* Abschnitt erledigt: ein Kästchen, das wie ein Knopf aussieht */
+.tp-done-toggle { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--tp-text-4); background: var(--tp-surface); color: var(--tp-text); cursor: pointer; font-size: 13px; }
+.tp-done-toggle > input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tp-done-toggle:has(> input:focus-visible) { outline: 2px solid var(--tp-text-4); outline-offset: 2px; }
+.tp-done-toggle > .tp-done-on, .tp-done-toggle:has(> input:checked) > .tp-done-off { display: none; }
+.tp-done-toggle:has(> input:checked) { border-style: solid; border-color: var(--tp-text); background: var(--tp-text); color: #fff; font-weight: 600; }
+.tp-done-toggle:has(> input:checked) > .tp-done-on { display: inline; }
+
+/* "Das ist diese Woche wichtig": nummerierte Felder, das letzte ist frei */
+.tp-rows { counter-reset: tp-row; display: flex; flex-direction: column; gap: 6px; }
+.tp-row { counter-increment: tp-row; display: flex; align-items: center; gap: 8px; }
+.tp-row::before { content: counter(tp-row); flex: none; width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--tp-text); color: #fff; }
+.tp-row:last-of-type::before { content: '+'; background: var(--tp-muted); color: var(--tp-text-3); }
+.tp-row > input { flex: 1 1 auto; min-width: 0; width: auto; box-sizing: border-box; font-size: 15px; height: auto; padding: 8px 10px; }
+.tp-take-list { margin-bottom: 4px; }
+.tp-take-list [aria-pressed="true"] { background: var(--tp-muted); color: var(--tp-text-3); }
+.tp-important-read { margin: 0 0 8px; padding-left: 20px; font-weight: 500; }
+
+/* Abschnitt "Plan": was mitkommt, darunter das Board (Backlog und nächster Zeitraum) */
+.tp-carried-rows { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-carried-row { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: var(--tp-muted); font-size: 13px; }
+.tp-carried-row small { color: var(--tp-text-4); }
+.tp-carried .tp-hint { margin: 8px 0 0; }
+.tp-board.is-next-only .tp-col { max-height: 760px; }
+.tp-board.is-next-only .tp-col.is-period { flex: 1 1 560px; width: auto; }
+.tp-board.is-next-only .tp-col.is-period > .tp-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-content: start; align-items: start; }
+.tp-board.is-next-only .tp-groups-empty, .tp-board.is-next-only .tp-cards-empty { grid-column: 1 / -1; }
+
+/* Knöpfe bleiben am unteren Fensterrand erreichbar */
+.tp-flow-actions { position: sticky; bottom: 0; z-index: 20; margin: 24px 0 16px; padding: 10px 0; background: var(--tp-flow-bg, #fff); border-top: 1px solid var(--tp-line); }
+.tp-flow-actions [data-tp-draft-status] { margin-right: auto; }
+.tp-flow-history { margin-top: 24px; }
+/* "Speichern" neben dem Abschließen: schlicht, auch wenn das Theme Absende-Knöpfe füllt */
+.tp-flow-actions button.tp-btn:not(.tp-btn-primary) { background: var(--tp-surface); border-color: var(--tp-line-strong); color: var(--tp-text); font-weight: 400; }
+.tp-flow-actions button.tp-btn:not(.tp-btn-primary):hover { background: var(--tp-muted); }
+/* Redmines #content (overflow: auto) und #wrapper (overflow: hidden) wären
+   sonst der Scroll-Rahmen – die Leiste bliebe nicht am Fensterrand stehen */
+#content:has(> .tp-flow-nav) { overflow: visible; }
+#wrapper:has(.tp-flow-nav) { overflow: clip; }
+/* "als Ticket" liegt beim Überfahren über dem Feldende, damit der Text sonst die volle Breite hat */
+.tp-point { position: relative; }
+.tp-point .tp-point-ticket { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: var(--tp-surface); }
+
+/* ------------------------------------------------------------------------
+   Meine Woche (0.2)
+   Ein Zeitraum im Detail: Zahlen, dann je Projekt eine Karte. Nutzt die
+   Bausteine des Boards (Gruppen, Karten, Stichpunkte), aber als Raster
+   über die Seitenbreite statt als Spalten.
+   ------------------------------------------------------------------------ */
+.tp-board.tp-week { display: block; overflow: visible; padding-bottom: 0; }
+.tp-week-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 12px; font-size: 13px; color: var(--tp-text-3); }
+.tp-week-stats .tp-absence { font-size: 13px; color: var(--tp-text-3); text-decoration: underline; }
+.tp-week-stats .tp-absence.has { background: var(--tp-muted); color: var(--tp-text); text-decoration: none; padding: 2px 8px; }
+.tp-week-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; margin-bottom: 16px; }
+.tp-week .tp-group { border-radius: var(--tp-radius-lg); padding: 16px; }
+.tp-week .tp-group-head, #content .tp-week .tp-group-head { font-size: 15px; margin-bottom: 6px; }
+.tp-week .tp-group-k { margin-top: 12px; }
+.tp-group-remove { margin-left: auto; flex: none; text-decoration: underline; }
+.tp-group-blank { margin: 4px 0 0; font-size: 13px; }
+.tp-group-foot { margin-top: 10px; }
+.tp-group-foot > .tp-add-btn, .tp-project-add > .tp-add-btn { min-height: 34px; color: var(--tp-text); }
+.tp-group-foot > .tp-add-btn { border: 1px dashed var(--tp-text-4); padding: 0 10px; }
+.tp-project-add { border: 1px dashed var(--tp-text-4); border-radius: var(--tp-radius-lg); padding: 12px 16px 16px; min-width: 0; }
+.tp-project-add > .tp-add-btn { padding: 0; font-weight: 600; }
+.tp-project-add > .tp-add-btn:hover { background: transparent; text-decoration: underline; }
+.tp-project-add > .tp-hint { margin: 0; font-size: 13px; }
+.tp-project-pick, .tp-ticket-add { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.tp-ticket-add { padding: 10px; border: 1px solid var(--tp-line-strong); border-radius: var(--tp-radius); background: var(--tp-page); }
+.tp-ticket-add .tp-group-k { margin: 0; }
+.tp-ticket-add > .tp-btn-ghost { align-self: flex-start; }
+.tp-project-pick input[type=search], .tp-ticket-add input[type=search] { width: 100%; min-width: 0; box-sizing: border-box; height: auto; min-height: 32px; padding: 4px 8px; }
+.tp-pick-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.tp-pick-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--tp-line); }
+.tp-pick-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tp-pick-t small { color: var(--tp-text-4); font-size: 12px; }
+.tp-pick-list .tp-btn { flex: none; }
+.tp-ticket-new { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-top: 8px; border-top: 1px solid var(--tp-line-strong); }
+.tp-ticket-new .tp-add-row { flex-wrap: nowrap; }
+.tp-ticket-new .tp-add-row select { flex: 1 1 auto; width: auto; }
+.tp-week [hidden], .tp-ticket-add [hidden] { display: none !important; }
+.tp-week-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 16px; align-items: start; }
+details.tp-fold > summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+details.tp-fold > summary label { cursor: pointer; }
+details.tp-fold > summary .tp-hint { font-weight: 400; }
+details.tp-fold[open] > summary { margin-bottom: 10px; }
+details.tp-fold p { margin: 0 0 10px; }
+details.tp-fold p > label { display: block; font-weight: 600; margin-bottom: 4px; }
+.tp-banner > a { margin-left: 6px; }
+.tp-team .tp-important-read { margin-bottom: 8px; }
+details.tp-fold > summary label, #content details.tp-fold > summary label { display: inline; margin: 0; font-weight: 600; }
+details.tp-fold > summary .tp-hint { display: inline; }
+.tp-group-foot > .tp-add-btn, .tp-project-add > .tp-add-btn { display: flex; align-items: center; height: auto; box-shadow: none; }
+.tp-project-add > .tp-add-btn { background: transparent; border: 0; }
+/* Team: Abstand zwischen den Personen und den Notizen der Runde darunter */
+.tp-team { margin-bottom: 16px; }
+/* Wochenwechsel: Hinweis im Rückblick, wenn nichts abgehakt wurde */
+.tp-nothing-done { margin: 0; font-size: 13px; }
+
+/* Suche über alle Projekte (Meine Woche, Block auf Meine Seite) */
+.tp-global-search { margin: 0 0 14px; }
+.tp-global-search input[type=search] { width: 100%; min-width: 0; box-sizing: border-box; height: auto; min-height: 34px; padding: 5px 10px; }
+.tp-global-results { margin-top: 6px; padding: 0 10px 8px; border: 1px solid var(--tp-line-strong); border-radius: var(--tp-radius); background: var(--tp-page); }
+.tp-global-results .tp-pick-list li:first-child { border-top: 0; }
+.tp-global-results > .tp-hint { margin: 8px 0 0; font-size: 13px; }
+
+/* Block "Planung" auf Meine Seite (0.2): je Projekt gegliedert, mit
+   Stichpunkten und "Ticket hinzufügen" */
+.tp-board.tp-wboard { display: block; overflow: visible; padding-bottom: 0; }
+.tp-widget-head .tp-wopen { margin-left: auto; font-weight: 600; }
+.tp-wimportant { margin: 8px 0 12px; padding: 8px 12px; border-radius: var(--tp-radius); background: var(--tp-muted); }
+.tp-wimportant .tp-group-k { margin: 0 0 4px; }
+.tp-wimportant .tp-important-read { margin: 0; }
+.tp-wgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 4px 32px; align-items: start; }
+@media (max-width: 720px) { .tp-wgroups { grid-template-columns: minmax(0, 1fr); } }
+.tp-wgroup { min-width: 0; padding-bottom: 12px; }
+.tp-wgroup .tp-group-head, #content .tp-wgroup .tp-group-head { font-size: 14px; margin: 8px 0 2px; }
+.tp-wgroup .tp-points { margin-top: 2px; }
+.tp-wfoot-hint { margin-left: auto; font-size: 12px; color: var(--tp-text-4); }

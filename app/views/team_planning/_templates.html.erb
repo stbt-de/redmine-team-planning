@@ -14,6 +14,74 @@
     <p class="tp-hint"><%= l(:text_team_planning_add_hint) %></p>
   </form>
 </template>
+<%# Stichpunkt für ein Hauptprojekt, das im Zeitraum noch nicht vorkommt %>
+<% main_projects = @planner ? @planner.main_projects : [] %>
+<template id="tp-point-add-template">
+  <form class="tp-add-form tp-point-add-form">
+    <input type="text" name="text" class="tp-add-title" required maxlength="500" autocomplete="off"
+           placeholder="<%= l(:text_team_planning_point_placeholder) %>" aria-label="<%= l(:label_team_planning_point) %>">
+    <div class="tp-add-row">
+      <select name="project_id" class="tp-add-project" aria-label="<%= l(:label_team_planning_main_project) %>">
+        <% main_projects.each do |project| %><option value="<%= project.id %>"><%= project.name %></option><% end %>
+      </select>
+      <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm"><%= l(:button_add) %></button>
+      <button type="button" class="tp-btn tp-btn-ghost tp-btn-sm" data-tp-add-close><%= l(:label_team_planning_finish) %></button>
+    </div>
+  </form>
+</template>
+<%# Meine Woche, "+ Ticket hinzufügen": bestehendes Ticket des Projekts
+    einplanen oder ein neues anlegen %>
+<template id="tp-ticket-add-template">
+  <div class="tp-ticket-add">
+    <input type="search" class="tp-ticket-q" autocomplete="off" maxlength="255"
+           placeholder="<%= l(:text_team_planning_ticket_search) %>" aria-label="<%= l(:text_team_planning_ticket_search) %>">
+    <div class="tp-group-k" data-tp-ticket-label></div>
+    <ul class="tp-pick-list" data-tp-ticket-results></ul>
+    <p class="tp-hint" data-tp-ticket-none hidden></p>
+    <form class="tp-ticket-new" hidden>
+      <div class="tp-group-k" data-tp-ticket-new-label></div>
+      <div class="tp-add-row">
+        <select name="project_id" aria-label="<%= l(:label_team_planning_subproject) %>"></select>
+        <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm"><%= l(:button_create) %></button>
+      </div>
+    </form>
+    <button type="button" class="tp-btn tp-btn-ghost tp-btn-sm" data-tp-ticket-close><%= l(:label_team_planning_finish) %></button>
+  </div>
+</template>
+<%# Seitenleiste: aus einem Stichpunkt ein Ticket machen und zuweisen %>
+<template id="tp-ticket-template">
+  <div class="tp-drawer-backdrop" data-tp-drawer-close></div>
+  <aside class="tp-drawer" role="dialog" aria-modal="true" aria-labelledby="tp-drawer-title">
+    <form class="tp-drawer-form">
+      <div class="tp-drawer-head">
+        <div>
+          <h3 id="tp-drawer-title"><%= l(:label_team_planning_point_ticket_title) %></h3>
+          <p class="tp-hint" data-tp-drawer-sub></p>
+        </div>
+        <button type="button" class="tp-icon-btn" data-tp-drawer-close aria-label="<%= l(:button_cancel) %>">×</button>
+      </div>
+      <p><label for="tp-ticket-subject"><%= l(:field_subject) %></label>
+        <input type="text" id="tp-ticket-subject" name="subject" required maxlength="255" autocomplete="off"></p>
+      <p><label for="tp-ticket-project"><%= l(:field_project) %></label>
+        <select id="tp-ticket-project" name="project_id"></select></p>
+      <p><label for="tp-ticket-assignee"><%= l(:field_assigned_to) %></label>
+        <select id="tp-ticket-assignee" name="assigned_to_id"></select>
+        <span class="tp-hint" data-tp-drawer-hint></span></p>
+      <p><label for="tp-ticket-description"><%= l(:field_description) %> <span class="tp-hint"><%= l(:label_team_planning_optional) %></span></label>
+        <textarea id="tp-ticket-description" name="description" rows="4"></textarea></p>
+      <div class="tp-drawer-row">
+        <p><label for="tp-ticket-tracker"><%= l(:field_tracker) %></label>
+          <select id="tp-ticket-tracker" name="tracker_id"></select></p>
+        <p><label for="tp-ticket-hours"><%= l(:field_estimated_hours) %> <span class="tp-hint"><%= l(:label_team_planning_optional) %></span></label>
+          <input type="text" id="tp-ticket-hours" name="estimated_hours" inputmode="decimal" autocomplete="off"></p>
+      </div>
+      <div class="tp-drawer-foot">
+        <button type="button" class="tp-btn" data-tp-drawer-close><%= l(:button_cancel) %></button>
+        <button type="submit" class="tp-btn tp-btn-primary"><%= l(:button_team_planning_create_ticket) %></button>
+      </div>
+    </form>
+  </aside>
+</template>
 <script type="application/json" id="tp-i18n"><%= raw({
   undo: l(:button_team_planning_undo),
   hoursTitle: l(:label_team_planning_plan_hours),
@@ -42,7 +110,22 @@
   withComment: l(:label_team_planning_with_comment),
   status: l(:field_status),
   absenceTitle: l(:label_team_planning_absence),
-  absenceHint: l(:text_team_planning_absence_hint),
+  absenceHint: l(RedmineTeamPlanning::Settings.limit? ? :text_team_planning_absence_hint : :text_team_planning_absence_info),
+  pointPlaceholder: l(:text_team_planning_point_placeholder),
+  pointNew: l(:label_team_planning_point),
+  ticketMe: l(:label_team_planning_assign_me),
+  ticketNobody: l(:label_team_planning_assign_nobody),
+  ticketHintMe: l(:text_team_planning_ticket_hint_me),
+  ticketHintOther: l(:text_team_planning_ticket_hint_other),
+  ticketHintNobody: l(:text_team_planning_ticket_hint_nobody),
+  ticketSub: l(:text_team_planning_ticket_sub),
+  ticketBacklog: l(:label_team_planning_ticket_backlog),
+  ticketExisting: l(:label_team_planning_ticket_existing),
+  ticketNone: l(:text_team_planning_ticket_none),
+  ticketBacklogNone: l(:text_team_planning_ticket_backlog_none),
+  ticketNew: l(:label_team_planning_ticket_new),
+  ticketNoProject: l(:text_team_planning_ticket_no_project),
+  plan: l(:button_team_planning_plan),
   none: l(:label_none),
   whole: l(:label_team_planning_whole),
   days: l(:label_team_planning_days_short),

@@ -1,0 +1,32 @@
+<%# Eine Zeile im Block "Planung": Ticket (item) oder Dauerthema (item nil)
+    mit gebuchten Stunden und dem Formular zum Buchen %>
+<% is_done = item && planner.done?(item) %>
+<div class="tp-wrow<%= ' is-done' if is_done %>" data-issue-id="<%= issue.id %>">
+  <div class="tp-wline">
+    <span class="tp-wtitle">
+      <% if item && !past %><button type="button" class="tp-check" data-tp-check aria-pressed="<%= is_done %>" aria-label="<%= l(:label_team_planning_done) %>"><%= '✓' if is_done %></button><% else %><span class="tp-check-space" aria-hidden="true"></span><% end %>
+      <%= link_to issue.subject, issue_path(issue), class: 'tp-t' %>
+      <% if item&.long? %><span class="tp-pill is-kind"><%= l(:label_team_planning_long) %></span><% end %>
+      <% if item&.result %><span class="tp-pill tp-result-<%= item.result %>"><%= team_planning_result_label(item.result) %></span><% end %>
+    </span>
+    <span class="tp-wbooked tp-num"><%= format('%g', planner.booked_for(issue, period).round(2)).tr('.', ',') %><%= " / #{format('%g', item.planned_hours.to_f).tr('.', ',')}" if item&.planned_hours %> h</span>
+    <% if period.starts_on <= today && User.current.allowed_to?(:log_time, issue.project) %>
+      <form class="tp-wbook" data-tp-book>
+        <% [0.5, 1, 2].each do |h| %><button type="button" class="tp-chip tp-num" data-hours="<%= h %>">+<%= format('%g', h).tr('.', ',') %></button><% end %>
+        <input type="text" name="hours" inputmode="decimal" class="tp-num" placeholder="h" aria-label="<%= l(:field_hours) %> #<%= issue.id %>" autocomplete="off">
+        <button type="submit" class="tp-btn tp-btn-sm"><%= l(:label_team_planning_book) %></button>
+        <div class="tp-wmore" hidden>
+          <input type="text" name="comments" placeholder="<%= l(:label_team_planning_comment_optional) %>" aria-label="<%= l(:field_comments) %>">
+          <select name="activity_id" aria-label="<%= l(:field_activity) %>">
+            <% activities.each do |a| %><option value="<%= a.id %>"<%= ' selected' if a.is_default? %>><%= a.name %></option><% end %>
+          </select>
+          <select name="spent_on" aria-label="<%= l(:field_spent_on) %>">
+            <% (0...period.workdays).map { |n| period.starts_on + (7 * (n / 5)) + (n % 5) }.select { |d| d <= today }.each do |d| %>
+              <option value="<%= d.iso8601 %>"<%= ' selected' if d == default_date %>><%= d == today ? l(:label_today) : "#{day_letter(d.wday)} #{d.strftime('%-d.%-m.')}" %></option>
+            <% end %>
+          </select>
+        </div>
+      </form>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,121 @@
+<%# Meine Woche: ein offener Zeitraum im Detail. Oben die Wichtig-Liste,
+    darunter je Projekt Dauerthemen, Tickets und Stichpunkte, unten
+    (optional) Rückblick und Notizen. Alles lässt sich direkt hier ändern;
+    abgeschlossen wird erst im Wochenwechsel. %>
+<%
+  planner = @planner
+  period = @period
+  up = team_planning_user_param(@user)
+  periods = planner.periods
+  index = periods.index(period)
+  current = index.zero?
+  editable = planner.editable?
+  own = planner.own?
+  past = planner.past_period
+  following = periods[index + 1]
+  key = period.starts_on.iso8601
+  week_param = ->(entry) { entry.equal?(periods.first) ? up : up.merge(period: entry.starts_on.iso8601) }
+  title = own ? l(:label_team_planning_tab_week) : l(:label_team_planning_week_of, name: @user.name)
+  important = period.important_points
+%>
+<% html_title "#{title} · #{period.label}" %>
+<%= render 'tabs', current: :week %>
+
+<div class="contextual tp-tools">
+  <span class="tp-seg" role="group" aria-label="<%= l(:label_team_planning_periods) %>">
+    <% if index.positive? %>
+      <%= link_to "‹ #{periods[index - 1].label}", team_planning_path(week_param.call(periods[index - 1])), 'aria-label': l(:label_team_planning_previous_period) %>
+    <% elsif past %>
+      <%= link_to "‹ #{past.label}", team_planning_period_path(past.starts_on.iso8601, up), 'aria-label': l(:label_team_planning_previous_period) %>
+    <% end %>
+    <%= link_to "#{period.label} · #{current ? l(:label_team_planning_week_running) : l(:label_team_planning_week_planned)}", team_planning_path(week_param.call(period)), 'aria-pressed': true, 'aria-current': 'true' %>
+    <% if following %>
+      <%= link_to "#{following.label} ›", team_planning_path(week_param.call(following)), 'aria-label': l(:label_team_planning_next_period) %>
+    <% end %>
+  </span>
+  <%= link_to l(:button_team_planning_open_board), team_planning_board_path(up), class: 'tp-btn' %>
+  <% if editable && current %>
+    <%= link_to l(:label_team_planning_week_change_button, period: period.label, next: periods[1].label), team_planning_close_path(up), class: 'tp-btn tp-btn-primary' %>
+  <% end %>
+</div>
+
+<h2><%= title %> <span class="tp-h-sub"><%= period.label %></span></h2>
+<p class="tp-sub">
+  <%= period.range_label %> ·
+  <%= current ? l(:label_team_planning_week_running) : "#{l(:label_team_planning_week_planned)} – #{l(:text_team_planning_week_planned_hint)}" %>
+  <% if past %>· <%= link_to l(:label_team_planning_all_periods), team_planning_periods_path(up) %><% end %>
+</p>
+
+<% unless own %>
+  <p class="tp-banner">
+    <%= editable ? l(:text_team_planning_editing_other, name: @user.firstname) : l(:text_team_planning_viewing_other, name: @user.firstname) %>
+    <% if RedmineTeamPlanning::Access.use?(User.current) %><%= link_to l(:button_team_planning_back_to_mine), team_planning_path %><% end %>
+  </p>
+<% end %>
+
+<div class="tp-week-page"<% if editable %> data-tp-week data-url="<%= team_planning_week_path(up.merge(period: key)) %>"<% end %>>
+  <section class="tp-panel" aria-label="<%= l(:label_team_planning_important) %>">
+    <div class="tp-panel-head">
+      <h3><%= l(:label_team_planning_important_in, period: period.label) %></h3>
+      <% if editable %>
+        <span class="tp-hint" data-tp-week-status data-saved="<%= l(:text_team_planning_week_saved_at) %>" data-failed="<%= l(:text_team_planning_week_save_failed) %>"><%= l(:text_team_planning_important_edit_hint) %></span>
+      <% end %>
+    </div>
+    <% if editable %>
+      <div class="tp-rows tp-important" data-tp-rows>
+        <% (important + ['']).each do |point| %>
+          <div class="tp-row"><input type="text" name="important[]" value="<%= point %>" maxlength="300" autocomplete="off"
+                                     aria-label="<%= l(:label_team_planning_important_point) %>"<%= raw(%( placeholder="#{ERB::Util.h(l(:text_team_planning_next_point))}")) if point.blank? %>></div>
+        <% end %>
+        <template><div class="tp-row"><input type="text" name="important[]" maxlength="300" autocomplete="off"
+                                             aria-label="<%= l(:label_team_planning_important_point) %>" placeholder="<%= l(:text_team_planning_next_point) %>"></div></template>
+      </div>
+    <% elsif important.any? %>
+      <ol class="tp-important-read"><% important.each do |point| %><li><%= point %></li><% end %></ol>
+    <% else %>
+      <p class="tp-hint">–</p>
+    <% end %>
+  </section>
+
+  <div id="team-planning-board" data-board-url="<%= team_planning_path(up.merge(partial: 'week', period: key)) %>">
+    <%= render partial: 'team_planning/week', locals: { planner: planner, period: period, extra: [] } %>
+  </div>
+
+  <%# Rückblick (nur im laufenden Zeitraum) und Notizen: optional, zugeklappt, solange leer %>
+  <% review = { good: :label_team_planning_review_good_q, bad: :label_team_planning_review_bad_q, change: :label_team_planning_review_change_q } %>
+  <% reviewed = review.keys.any? { |field| period["review_#{field}"].present? } %>
+  <% if editable %>
+    <div class="tp-week-more">
+      <% if current %>
+        <details class="tp-panel tp-fold"<%= ' open' if reviewed %>>
+          <summary><%= l(:label_team_planning_review) %> <span class="tp-hint"><%= l(:text_team_planning_review_optional) %></span></summary>
+          <% review.each do |field, label| %>
+            <p><label for="tp-week-review-<%= field %>"><%= l(label) %></label>
+              <%= text_area_tag "review[#{field}]", period["review_#{field}"], id: "tp-week-review-#{field}", rows: 2, class: 'tp-wide-field', data: { tp_week_field: "review.#{field}" } %></p>
+          <% end %>
+        </details>
+      <% end %>
+      <details class="tp-panel tp-fold"<%= ' open' if period.notes.present? %>>
+        <summary><label for="tp-week-notes"><%= l(:label_team_planning_personal_notes) %></label> <span class="tp-hint"><%= l(:text_team_planning_notes_optional) %></span></summary>
+        <%= text_area_tag :notes, period.notes, id: 'tp-week-notes', rows: 6, class: 'tp-wide-field', placeholder: l(:text_team_planning_personal_notes_placeholder), data: { tp_week_field: 'notes' } %>
+      </details>
+    </div>
+  <% elsif reviewed || period.notes.present? %>
+    <div class="tp-week-more">
+      <% if reviewed %>
+        <section class="tp-panel">
+          <h3><%= l(:label_team_planning_review) %></h3>
+          <% review.each do |field, label| %>
+            <% next if period["review_#{field}"].blank? %>
+            <div class="tp-k"><%= l(label) %></div><%= team_planning_text(period["review_#{field}"]) %>
+          <% end %>
+        </section>
+      <% end %>
+      <% if period.notes.present? %>
+        <section class="tp-panel"><h3><%= l(:label_team_planning_personal_notes) %></h3><%= team_planning_text(period.notes) %></section>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+
+<%= render partial: 'team_planning/templates' %>

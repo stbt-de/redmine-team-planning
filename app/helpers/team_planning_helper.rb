@@ -27,6 +27,27 @@ module TeamPlanningHelper
                class: 'team-planning-person', data: { navigate: true }, 'aria-label': l(:label_team_planning_person)
   end
 
+  # Adressen und Orte für team_planning.js: data-* am Board (Planung) und an
+  # der Woche (Meine Woche). current: der Zeitraum, in den "normale Aufgabe"
+  # und "+ Ticket hinzufügen" einplanen; shown: Zeiträume im Menü "Verschieben nach"
+  def team_planning_board_data(planner, current:, shown: planner.periods)
+    up = team_planning_user_param(planner.user)
+    locations = [['backlog', l(:label_team_planning_backlog)]] + shown.map { |period| [period.starts_on.iso8601, period.label] } +
+                [['later', l(:label_team_planning_later)], ['standing', l(:label_team_planning_standing)]]
+    {
+      editable: planner.editable?, current: current.starts_on.iso8601,
+      move_url: team_planning_move_path(0, up), item_url: team_planning_item_path(0, up),
+      done_options_url: team_planning_done_options_path(0, up), complete_url: team_planning_complete_path(0, up),
+      reopen_url: team_planning_reopen_path(0, up), unassign_url: team_planning_unassign_path(0, up),
+      end_standing_url: team_planning_end_standing_path(0, up),
+      points_url: team_planning_points_path(up), point_url: team_planning_point_path(0, up),
+      point_ticket_url: team_planning_point_ticket_path(0, up),
+      create_url: team_planning_issues_path(up), search_url: team_planning_issue_search_path(up),
+      futures: planner.periods.drop(1).map { |period| [period.last_workday - 4, period.label] },
+      locations: locations
+    }
+  end
+
   # Projekt-Icon aus redmine_project_icons, falls vorhanden; sonst ein Kürzel
   def team_planning_project_mark(project)
     root = project.root

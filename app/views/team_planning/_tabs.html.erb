@@ -1,15 +1,18 @@
-<%# Reiter oben auf allen Seiten: Planung (Board und Unterseiten), Teamrunde,
-    Abschlüsse. Teamrunde und Abschlüsse nur für alle, die selbst planen. %>
+<%# Reiter oben auf allen Seiten: Meine Woche und Team. Die Planung über
+    mehrere Wochen (Board) ist ein Knopf auf "Meine Woche", kein Reiter.
+    Team nur für alle, die selbst planen, und nur, wenn die Seite in den
+    Einstellungen eingeschaltet ist; mit einem einzigen Reiter entfällt die Leiste. %>
 <% current = local_assigns[:current] %>
-<% tabs = [[:board, l(:label_team_planning_tab_board), team_planning_path]] %>
-<% if RedmineTeamPlanning::Access.use?(User.current) %>
-  <% tabs << [:team, l(:label_team_planning_round), team_planning_team_path] %>
-  <% tabs << [:closings, l(:label_team_planning_closings), team_planning_closings_path] %>
+<% tabs = [[:week, l(:label_team_planning_tab_week), team_planning_path]] %>
+<% if RedmineTeamPlanning::Settings.team_page? && RedmineTeamPlanning::Access.use?(User.current) %>
+  <% tabs << [:team, l(:label_team_planning_tab_team), team_planning_team_path] %>
 <% end %>
-<nav class="tabs tp-tabs" aria-label="<%= l(:label_team_planning) %>">
-  <ul>
-    <% tabs.each do |key, label, path| %>
-      <li><%= link_to label, path, class: ('selected' if key == current), 'aria-current': ('page' if key == current) %></li>
-    <% end %>
-  </ul>
-</nav>
+<% if tabs.size > 1 %>
+  <nav class="tabs tp-tabs" aria-label="<%= l(:label_team_planning) %>">
+    <ul>
+      <% tabs.each do |key, label, path| %>
+        <li><%= link_to label, path, class: ('selected' if key == current), 'aria-current': ('page' if key == current) %></li>
+      <% end %>
+    </ul>
+  </nav>
+<% end %>

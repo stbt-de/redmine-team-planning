@@ -104,6 +104,48 @@ class PlannerTest < ActiveSupport::TestCase
     assert_equal MONDAY + 14, item.until_on
   end
 
+  # --- Hauptprojekte ------------------------------------------------------
+
+  # Unterprojekte zählen zum obersten sichtbaren Projekt; je Projekt stehen
+  # Dauerthemen, Tickets und Stichpunkte
+  def test_plan_ist_nach_projekt_gegliedert
+    in_sub = create_issue(assigned_to: @jsmith, project: Project.find(3)) # Unterprojekt von 1
+    in_main = create_issue(assigned_to: @jsmith)
+    other = create_issue(assigned_to: @jsmith, project: Project.find(2))
+    standing = create_issue(assigned_to: @jsmith)
+    [other, in_sub, in_main].each { |issue| @planner.move(issue, to: MONDAY.iso8601) }
+    @planner.move(standing, to: 'standing')
+    RedmineTeamPlanning::Points.new(@planner).create(period_key: MONDAY.iso8601, project: Project.find(3), text: 'Bilder fehlen')
+
+    groups = @planner.groups(@planner.current_period)
+    assert_equal [Project.find(1), Project.find(2)], groups.map(&:project)
+    assert_equal [in_sub.id, in_main.id], groups.first.items.map(&:issue_id)
+    assert_equal [standing.id], groups.first.standings.map(&:issue_id)
+    assert_equal ['Bilder fehlen'], groups.first.points.map(&:text)
+    assert_equal [other.id], groups.last.items.map(&:issue_id)
+    # Reihenfolge der Tickets wie auf dem Board: nach Projekt
+    assert_equal [in_sub.id, in_main.id, other.id], @planner.items(@planner.current_period).map(&:issue_id)
+  end
+
+  # Die Stelle beim Ablegen zählt über alle Projekte der Spalte
+  def test_ablegen_an_einer_stelle_innerhalb_des_projekts
+    first = create_issue(assigned_to: @jsmith)
+    second = create_issue(assigned_to: @jsmith)
+    other = create_issue(assigned_to: @jsmith, project: Project.find(2))
+    [first, second, other].each { |issue| @planner.move(issue, to: MONDAY.iso8601) }
+    moved = create_issue(assigned_to: @jsmith)
+    @planner.move(moved, to: MONDAY.iso8601, position: 1)
+
+    assert_equal [first.id, moved.id, second.id, other.id], @planner.items(@planner.current_period).map(&:issue_id)
+    assert_equal 1, @planner.position_in(moved, MONDAY.iso8601)
+  end
+
+  def test_obergrenze_laesst_sich_abschalten
+    assert @planner.limit?
+    Setting.plugin_redmine_team_planning = RedmineTeamPlanning::Settings::DEFAULTS.merge('use_limit' => '0')
+    assert_not @planner.limit?
+  end
+
   def test_abwesenheit_senkt_die_obergrenze_anteilig
     @planner.setting.update!(item_limit: 6)
     @planner.set_absence(MONDAY.iso8601, 2)
@@ -174,5 +216,44 @@ class PlannerTest < ActiveSupport::TestCase
     issue = create_issue(assigned_to: @jsmith)
     assert_raises(RedmineTeamPlanning::Planner::Error) { @planner.move(issue, to: '2020-01-06') }
     assert_raises(RedmineTeamPlanning::Planner::Error) { @planner.move(issue, to: 'kaputt') }
+  end
+  # --- Meine Woche: Projekt und Ticket hinzufügen ------------------------------
+
+  def test_hinzugefuegtes_projekt_erscheint_als_leere_gruppe
+    planner = planner_for(@jsmith)
+    period = planner.current_period
+    assert_empty planner.groups(period)
+    groups = planner.groups(period, extra: [Project.find(3)]) # Unterprojekt von 1
+    assert_equal [Project.find(1)], groups.map(&:project)
+    assert_equal [[], [], []], [groups.first.standings, groups.first.items, groups.first.points]
+  end
+
+  def test_hinzufuegbar_sind_sichtbare_hauptprojekte_die_noch_fehlen
+    planner = planner_for(@jsmith)
+    period = planner.current_period
+    names = planner.addable_projects(planner.groups(period))
+    assert_includes names, Project.find(1)
+    assert_not_includes names, Project.find(3), 'Unterprojekte zählen zum Hauptprojekt'
+    assert_equal names.map { |project| project.name.downcase }.sort, names.map { |project| project.name.downcase }
+
+    planner.move(create_issue(assigned_to: @jsmith, project: Project.find(3)), to: period.starts_on.iso8601)
+    assert_not_includes planner.addable_projects(planner.groups(period)), Project.find(1)
+  end
+
+  def test_kandidaten_ohne_suchtext_eigenes_backlog_mit_suchtext_alle
+    planner = planner_for(@jsmith)
+    mine = create_issue(assigned_to: @jsmith, subject: 'Feed erweitern')
+    other = create_issue(assigned_to: @dlopper, project: Project.find(3), subject: 'Feed prüfen')
+    pool = create_issue(subject: 'Feed ohne Person')
+    elsewhere = create_issue(assigned_to: @jsmith, project: Project.find(2), subject: 'Feed woanders')
+    standing = create_issue(assigned_to: @jsmith, subject: 'Feed als Dauerthema')
+    planner.move(standing, to: 'standing')
+
+    main = Project.find(1)
+    assert_equal [mine.id], planner.candidates(main).map(&:id) & [mine, other, pool, elsewhere, standing].map(&:id)
+    found = planner.candidates(main, 'FEED').map(&:id)
+    assert_equal [mine.id, other.id, pool.id].sort, (found & [mine, other, pool, elsewhere, standing].map(&:id)).sort
+    assert_equal [other.id], planner.candidates(main, "##{other.id}").map(&:id)
+    assert_empty planner.candidates(main, '100%')
   end
 end

@@ -15,13 +15,15 @@ redmine_team_planning
 
 Plan in periods, review, and meet as a team – a board in Redmine instead of a planning spreadsheet, wiki page or "planning week" field. Everyone plans their own period (one to four weeks), closes it with a short review, and the team meeting shows all plans side by side. Issues stay Redmine issues, with Redmine's permissions and workflows.
 
+* *My week and Team* – one period in detail to work with during the week (what matters, per project ongoing topics, issues and points; add existing or new issues, add a project, keep review and notes – saved without closing), a button to the board across several weeks, and the team page with everyone's running period and optional team goals (can be switched off).
 * *Board* – backlog (or the pool of unassigned issues), the current period, the next three and *Later*; drag issues between them. The number of issues per period is the key figure, with a limit that warns but never blocks; hours are optional.
 * *Ongoing topics and long-running issues* – recurring work runs along every week without counting against the limit; long-running issues move on without asking. Absence lowers the limit.
 * *Ticking off with completion actions* – e.g. _Invoice_: status _For Billing_, assigned to whoever has the role _Billing_ in the project, with a comment "Done in week 48, 3.5 h logged". Respects the workflow; undo restores status and assignee.
-* *Closing a period* – summary, one decision per open issue (next period, backlog, close), a short review and the focus for the next period.
+* *Week change* – close the running period and plan the next one on one page: review, open items (everything moves on by default), what matters in the new period, the plan and an outlook; saved as a draft while you type.
+* *By project, with points* – a period is grouped by main project (top-level project) with ongoing topics, issues and free points without an issue; a point can be turned into an issue and assigned.
 * *Closings* – who has closed their period this week, who is behind, whose longer period runs on.
-* *Team meeting* – all plans by person or by project, meeting notes, an email reminder for everyone not prepared yet.
-* *My page block "Planning"* – tick off and log time (+0.5, +1, +2 or any number) without opening the board.
+* *Team* – all plans by person or by project, meeting notes, an email reminder for everyone not prepared yet.
+* *My page block "Planning"* – the running period per project: tick off, log time (+0.5, +1, +2 or any number), add points, find or create issues.
 * Permissions for own planning, viewing and editing others' plans; one rake task takes over a "planning week" list field.
 
 Works with any theme; styled for the "Klar theme":https://github.com/stbt-de/redmine-klar-theme. English and German.
@@ -55,7 +57,7 @@ Restart Redmine. Then grant the permissions (_Administration → Roles and permi
 
 ## Plugin version
 
-0.1.5
+0.2.0
 
 ## Redmine compatibility
 

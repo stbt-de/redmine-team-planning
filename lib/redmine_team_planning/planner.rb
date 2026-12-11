@@ -12,10 +12,18 @@ module RedmineTeamPlanning
   #
   # Der laufende Zeitraum ist der früheste nicht abgeschlossene; es folgen
   # drei weitere mit der eingestellten Länge.
+  #
+  # Innerhalb eines Zeitraums ist der Plan nach Projekt gegliedert: dem
+  # obersten Projekt, das der Betrachter sehen darf. Je Projekt stehen
+  # Dauerthemen, Tickets und Stichpunkte (freie Punkte ohne Ticket).
   class Planner
     class Error < StandardError; end
 
     FUTURE_PERIODS = 3
+
+    # Ein Hauptprojekt in einem Zeitraum. references: Stichpunkte, aus denen ein
+    # Ticket für jemand anderen wurde (nur als Verweis)
+    Group = Struct.new(:project, :standings, :items, :points, :references, keyword_init: true)
 
     attr_reader :user, :viewer, :today
 
@@ -43,6 +51,95 @@ module RedmineTeamPlanning
 
     def limit
       setting.item_limit
+    end
+
+    # Obergrenze je Zeitraum anzeigen? (Einstellung des Plugins)
+    def limit?
+      Settings.limit?
+    end
+
+    # --- Hauptprojekte ------------------------------------------------------
+
+    # Hauptprojekt eines Projekts: das oberste Projekt darüber, das der Betrachter
+    # sehen darf (ein privates Hauptprojekt verrät sonst seinen Namen)
+    def main_project_for(project)
+      @main_project_cache ||= {}
+      @main_project_cache[project.id] ||= begin
+        root = project.parent_id.nil? ? project : project.root
+        if root.visible?(viewer)
+          root
+        else
+          Project.visible(viewer)
+                 .where("#{Project.table_name}.lft <= ? AND #{Project.table_name}.rgt >= ?", project.lft, project.rgt)
+                 .reorder(:lft).first || project
+        end
+      end
+    end
+
+    # Hauptprojekte, für die sich ein Stichpunkt anlegen lässt: die der Projekte,
+    # in denen die Person Mitglied ist
+    def main_projects
+      user.projects.active.to_a.select { |project| project.visible?(viewer) }
+          .map { |project| main_project_for(project) }.uniq.sort_by { |project| project.name.downcase }
+    end
+
+    # Hauptprojekte, die sich einer Woche hinzufügen lassen: alle sichtbaren,
+    # aktiven, die dort noch nicht vorkommen
+    def addable_projects(groups)
+      visible = Project.visible(viewer).active.to_a
+      roots = visible.select { |project| project.parent_id.nil? }
+      # sichtbare Unterprojekte, deren Hauptprojekt der Betrachter nicht sieht
+      orphans = visible.reject do |project|
+        project.parent_id.nil? || roots.any? { |root| root.lft < project.lft && root.rgt > project.rgt }
+      end
+      taken = groups.map { |group| group.project.id }
+      (roots + orphans.map { |project| main_project_for(project) }).uniq
+        .reject { |project| taken.include?(project.id) }.sort_by { |project| project.name.downcase }
+    end
+
+    # Projekte unter einem Hauptprojekt, in denen der Betrachter Tickets anlegen darf
+    def ticket_projects(main)
+      main.self_and_descendants.active.to_a.select { |project| viewer.allowed_to?(:add_issues, project) }
+    end
+
+    # Tickets, die noch nirgends eingeplant sind: unter einem Hauptprojekt
+    # oder (main: nil) über alle Projekte. Ohne Suchtext: die der Person
+    # zugewiesenen des Hauptprojekts; mit Suchtext (Titel oder Nummer): alle
+    # offenen, egal wem zugewiesen. Über alle Projekte nur mit Suchtext.
+    def candidates(main, query = nil, limit: 20)
+      table = Issue.table_name
+      query = query.to_s.strip
+      return [] if main.nil? && query.empty?
+
+      scope = plannable_issues.where.not(id: planned_issue_ids).where.not(status_id: done_status_ids)
+      scope = scope.where(project_id: main.self_and_descendants.select(:id)) if main
+      if query.empty?
+        scope = scope.where(assigned_to_id: user.id)
+      else
+        like = "%#{Issue.sanitize_sql_like(query.downcase)}%"
+        number = query.delete_prefix('#')
+        scope = if number.match?(/\A\d+\z/)
+                  scope.where("#{table}.id = ? OR LOWER(#{table}.subject) LIKE ?", number.to_i, like)
+                else
+                  scope.where("LOWER(#{table}.subject) LIKE ?", like)
+                end
+      end
+      scope.includes(:status, :project, :assigned_to).order(priority_id: :desc, id: :desc).limit(limit).to_a
+    end
+
+    # Der Plan eines Zeitraums je Projekt, nach Name sortiert. extra:
+    # Projekte, die auch ohne Einträge als leere Gruppe erscheinen
+    def groups(period, standings: true, extra: [])
+      list = {}
+      fetch = lambda do |main|
+        list[main.id] ||= Group.new(project: main, standings: [], items: [], points: [], references: [])
+      end
+      self.standings.each { |standing| fetch.call(main_project_for(standing.issue.project)).standings << standing } if standings
+      items(period).each { |item| fetch.call(main_project_for(item.issue.project)).items << item }
+      points(period).each { |point| fetch.call(main_project_for(point.project)).points << point }
+      point_references(period).each { |point| fetch.call(main_project_for(point.project)).references << point }
+      extra.each { |project| fetch.call(main_project_for(project)) }
+      list.values.sort_by { |group| group.project.name.downcase }
     end
 
     # --- Zeiträume ---------------------------------------------------------
@@ -122,10 +219,30 @@ module RedmineTeamPlanning
 
     # --- Inhalte -----------------------------------------------------------
 
+    # Tickets des Zeitraums, nach Projekt und darin nach Reihenfolge
     def items(period)
       return [] if period.new_record?
 
-      visible_only(period.items.includes(issue: %i[status project tracker priority assigned_to]).to_a)
+      visible_only(ordered(period.items.includes(issue: %i[status project tracker priority assigned_to]).to_a))
+    end
+
+    # Offene und abgehakte Stichpunkte des Zeitraums (ohne mitgenommene und
+    # zu Tickets gewordene)
+    def points(period)
+      return [] if period.new_record?
+
+      scope = period.closed? ? period.points.where(result: [nil, 'done', 'carried']) : period.points.active
+      scope.includes(:project).to_a.select { |point| point.project&.visible?(viewer) }
+    end
+
+    # Stichpunkte, aus denen ein Ticket für jemand anderen wurde
+    def point_references(period)
+      return [] if period.new_record?
+
+      period.points.where(result: 'ticket').includes(:project, issue: %i[status assigned_to]).to_a.select do |point|
+        issue = point.issue
+        issue && !issue.closed? && issue.assigned_to_id.present? && issue.assigned_to_id != user.id && issue.visible?(viewer)
+      end
     end
 
     # Tickets, die der Betrachter nicht sehen darf, erscheinen nur als Anzahl
@@ -211,7 +328,7 @@ module RedmineTeamPlanning
       case location
       when 'standing' then TeamPlanningStanding.where(user_id: user.id).order(:position, :id).pluck(:issue_id).index(issue.id)
       when 'later' then TeamPlanningLaterItem.where(user_id: user.id).order(:position, :id).pluck(:issue_id).index(issue.id)
-      when /\A\d{4}-\d{2}-\d{2}\z/ then period_for(location).items.pluck(:issue_id).index(issue.id)
+      when /\A\d{4}-\d{2}-\d{2}\z/ then ordered(period_for(location).items.includes(issue: :project).to_a).map(&:issue_id).index(issue.id)
       end
     end
 
@@ -312,14 +429,20 @@ module RedmineTeamPlanning
       @open_items = nil
     end
 
+    def ensure_editable!
+      raise Error, l(:error_team_planning_not_allowed) unless editable?
+    end
+
     private
 
     def l(*args)
       ::I18n.t(*args)
     end
 
-    def ensure_editable!
-      raise Error, l(:error_team_planning_not_allowed) unless editable?
+    # Reihenfolge wie auf dem Board: nach Projekt, darin nach Position. Die
+    # Position zählt über den ganzen Zeitraum, deshalb zuerst nach Projekt.
+    def ordered(items)
+      items.sort_by { |item| [main_project_for(item.issue.project).name.downcase, item.position, item.id.to_i] }
     end
 
     # Offene, sichtbare Tickets aus aktiven Projekten. Issue.visible lässt
@@ -382,7 +505,7 @@ module RedmineTeamPlanning
         period = period_for(to)
         item = TeamPlanningItem.new(period: period, issue: issue, **(kept || {}).symbolize_keys.except(:origin))
         item.origin = origin_for(period, from, kept)
-        insert(period.items, item, position)
+        insert_item(period, item, position)
       end
     end
 
@@ -394,6 +517,17 @@ module RedmineTeamPlanning
         'carried'
       else
         'planned'
+      end
+    end
+
+    # Ticket an die Stelle setzen, an der es auf dem Board liegt: position
+    # zählt in der Reihenfolge nach Projekt (siehe ordered)
+    def insert_item(period, item, position)
+      list = ordered(period.items.includes(issue: :project).to_a)
+      list.insert(position.nil? ? list.size : position.to_i.clamp(0, list.size), item)
+      list.each_with_index do |entry, n|
+        entry.position = n
+        entry.save! if entry.new_record? || entry.position_changed?
       end
     end
 

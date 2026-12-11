@@ -5,7 +5,7 @@
 class TeamPlanningItemsController < ApplicationController
   before_action :require_login
   before_action :find_user
-  before_action :find_issue, except: %i[create absence]
+  before_action :find_issue, except: %i[create absence search]
 
   helper :team_planning
   include TeamPlanningHelper
@@ -32,6 +32,26 @@ class TeamPlanningItemsController < ApplicationController
     issue = planner.create_issue(subject: params[:subject], project: project, to: params[:to].to_s)
     respond(l(:notice_team_planning_created, issue: "##{issue.id}", target: location_label(params[:to].to_s)),
             issue_id: issue.id)
+  end
+
+  # Tickets, die sich einplanen lassen. Mit project_id: die eines
+  # Hauptprojekts (ohne Suchtext das eigene Backlog dort, mit Suchtext alle
+  # offenen) samt den Projekten zum Neuanlegen. Ohne project_id: Suche über
+  # alle Projekte, je Ticket mit dem Namen seines Hauptprojekts.
+  def search
+    if params[:project_id].present?
+      project = Project.visible.find_by(id: params[:project_id])
+      raise RedmineTeamPlanning::Planner::Error, l(:error_team_planning_project_missing) unless project
+
+      main = planner.main_project_for(project)
+    end
+    render json: {
+      issues: planner.candidates(main, params[:q]).map do |issue|
+        entry = { id: issue.id, subject: issue.subject, note: assignment_note(issue) }
+        main ? entry : entry.merge(project: planner.main_project_for(issue.project).name)
+      end,
+      projects: main ? planner.ticket_projects(main).map { |entry| { id: entry.id, name: entry.self_and_ancestors.map(&:name).join(' » ') } } : []
+    }
   end
 
   def update
@@ -140,6 +160,16 @@ class TeamPlanningItemsController < ApplicationController
 
   def user_param
     @user == User.current ? {} : { user_id: @user.id }
+  end
+
+  def assignment_note(issue)
+    if issue.assigned_to_id.nil?
+      l(:label_team_planning_assigned_nobody)
+    elsif issue.assigned_to_id == @user.id
+      @user == User.current ? l(:label_team_planning_assigned_you) : l(:label_team_planning_with, name: @user.name)
+    else
+      l(:label_team_planning_with, name: issue.assigned_to.name)
+    end
   end
 
   def assignee_name

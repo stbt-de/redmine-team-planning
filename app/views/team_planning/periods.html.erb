@@ -1,11 +1,11 @@
 <%# Alle abgeschlossenen Zeiträume einer Person, neueste zuerst %>
 <% up = team_planning_user_param(@user) %>
 <% html_title "#{l(:label_team_planning_all_periods)} · #{@user.name}" %>
-<%= render 'tabs', current: :board %>
+<%= render 'tabs', current: :week %>
 
 <div class="contextual tp-tools">
   <%= team_planning_person_select(@user, controller: 'team_planning', action: 'periods') %>
-  <%= link_to l(:button_team_planning_open_board), team_planning_path(up), class: 'tp-btn' %>
+  <%= link_to l(:button_team_planning_open_week), team_planning_path(up), class: 'tp-btn' %>
 </div>
 
 <h2><%= l(:label_team_planning_all_periods) %></h2>

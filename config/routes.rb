@@ -1,12 +1,17 @@
 # frozen_string_literal: true
 
-# Seiten: Board, Abschluss, Teamrunde. Die Person wählt ?user_id=.
+# Seiten: Meine Woche, Planung (Board), Wochenwechsel, Team. Die Person wählt ?user_id=.
 # Änderungen auf dem Board antworten mit JSON (Hinweis und Rückgängig);
 # das Format bleibt bewusst offen, sonst hielte Redmine die Anfrage für
 # einen API-Aufruf und ignorierte die Sitzung.
-get 'team_planning', to: 'team_planning#show', as: 'team_planning'
+# Meine Woche: der laufende Zeitraum, ?period=YYYY-MM-DD ein kommender
+get 'team_planning', to: 'team_planning#week', as: 'team_planning'
+patch 'team_planning/week', to: 'team_planning#update_week', as: 'team_planning_week'
+# Planung: Board über die Zeiträume hinweg
+get 'team_planning/board', to: 'team_planning#board', as: 'team_planning_board'
 get 'team_planning/close', to: 'team_planning#close', as: 'team_planning_close'
 post 'team_planning/close', to: 'team_planning#close_period'
+post 'team_planning/close/draft', to: 'team_planning#save_close_draft', as: 'team_planning_close_draft'
 get 'team_planning/team', to: 'team_planning#team', as: 'team_planning_team'
 get 'team_planning/closings', to: 'team_planning#closings', as: 'team_planning_closings'
 get 'team_planning/periods', to: 'team_planning#periods', as: 'team_planning_periods'
@@ -18,7 +23,17 @@ patch 'team_planning/round', to: 'team_planning#update_round', as: 'team_plannin
 patch 'team_planning/settings', to: 'team_planning#settings', as: 'team_planning_settings'
 
 scope 'team_planning' do
+  # Stichpunkte: freie Punkte ohne Ticket, je Zeitraum und Hauptprojekt
+  post 'points', to: 'team_planning_points#create', as: 'team_planning_points'
+  scope 'points/:id', constraints: { id: /\d+/ } do
+    patch '', to: 'team_planning_points#update', as: 'team_planning_point'
+    delete '', to: 'team_planning_points#destroy'
+    get 'ticket', to: 'team_planning_points#ticket_options', as: 'team_planning_point_ticket'
+    post 'ticket', to: 'team_planning_points#convert'
+  end
   post 'issues', to: 'team_planning_items#create', as: 'team_planning_issues'
+  # Tickets eines Hauptprojekts, die sich einplanen lassen ("+ Ticket hinzufügen")
+  get 'issues/search', to: 'team_planning_items#search', as: 'team_planning_issue_search'
   patch 'periods/:starts_on/absence', to: 'team_planning_items#absence', as: 'team_planning_absence',
                                       constraints: { starts_on: /\d{4}-\d{2}-\d{2}/ }
   scope 'issues/:issue_id', constraints: { issue_id: /\d+/ } do
