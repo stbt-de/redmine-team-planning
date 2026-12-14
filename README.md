@@ -43,6 +43,12 @@ with Redmine's permissions and workflows.
   *For Billing*, assigned to whoever has the role *Billing* in the project, with a comment
   "Done in week 48, 3.5 h logged". Actions the workflow does not allow are disabled with
   the reason. *Undo* restores status and assignee.
+- **Time of the week when closing** – with
+  [Work Hours](https://github.com/stbt-de/redmine-work-hours) installed and working hours
+  set, the week change starts with the logged time of the period: how many percent are
+  still missing, each day logged against planned, stacked by main project in the project
+  colours. Holiday and sick leave logged on the person's absence issues count as done. A
+  hint only – closing works with missing time too.
 - **Week change** – closing the running period and planning the next one on a single
   page, in five sections with a bar that stays in view: *Review* (what was done per
   project, went well / less well / what we change), *Open items* (open issues, points
@@ -264,6 +270,7 @@ Back up the database before, as with every bulk change.
 dev/run-tests.sh                      # plugin tests against Redmine 7.0 (Docker)
 REDMINE_VERSION=6.1 dev/run-tests.sh  # 6.1, 6.0
 WITH_MCP=1 dev/run-tests.sh           # together with redmine_mcp_plugin (MCP tools)
+WITH_WORK_HOURS=1 dev/run-tests.sh    # together with Work Hours from the neighbouring folder
 npm install && dev/check-ui.sh        # browser run against the local instance;
                                       # backs up and restores its database
 ```

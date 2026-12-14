@@ -73,6 +73,10 @@
     <span class="tp-flow-progress tp-num" data-tp-progress data-template="<%= l(:text_team_planning_sections_progress) %>"><%= l(:text_team_planning_sections_progress).sub('%{count}', sections_done.size.to_s) %></span>
   </nav>
 
+  <%# --- Zeiten der Woche (nur mit dem Plugin Work Hours) --------------------- %>
+  <% times = RedmineTeamPlanning::WorkHours.summary(User.current, @user, period) %>
+  <%= render 'times', summary: times, period: period, own: @user == User.current if times %>
+
   <%# --- 1 · Rückblick ------------------------------------------------------ %>
   <section class="tp-flow-section" id="tp-s-review">
     <div class="tp-flow-head">

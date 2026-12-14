@@ -435,3 +435,8 @@ en:
   text_team_planning_ticket_search_all: "Find an issue and plan it – number or subject, across all projects"
   text_team_planning_ticket_search_all_none: "No open issue found. Create a new one with “+ Add issue” at the project."
   text_team_planning_widget_more: "Change what matters or add a project without an issue: under “Open week”"
+
+  # Wochenwechsel: Zeiten der Woche (mit dem Plugin Work Hours)
+  label_team_planning_times_of: "Time in %{period}"
+  button_team_planning_times_add: "Add missing time"
+  button_team_planning_times_show: "View time entries"

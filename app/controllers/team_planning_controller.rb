@@ -9,6 +9,8 @@ class TeamPlanningController < ApplicationController
   before_action :require_team_page, only: %i[team update_round closings]
 
   helper :team_planning
+  # Abschnitt „Zeiten der Woche“ im Wochenwechsel
+  helper WorkHoursHelper if RedmineTeamPlanning::WorkHours.installed?
   include TeamPlanningHelper
 
   # Meine Woche: ein offener Zeitraum im Detail, je Projekt

@@ -20,6 +20,7 @@ Plan in periods, review, and meet as a team – a board in Redmine instead of a 
 * *Ongoing topics and long-running issues* – recurring work runs along every week without counting against the limit; long-running issues move on without asking. Absence lowers the limit.
 * *Ticking off with completion actions* – e.g. _Invoice_: status _For Billing_, assigned to whoever has the role _Billing_ in the project, with a comment "Done in week 48, 3.5 h logged". Respects the workflow; undo restores status and assignee.
 * *Week change* – close the running period and plan the next one on one page: review, open items (everything moves on by default), what matters in the new period, the plan and an outlook; saved as a draft while you type.
+* *Time of the week* – with "Work Hours":https://github.com/stbt-de/redmine-work-hours installed, closing a week shows the logged time against the working hours: percent missing, per day, by main project.
 * *By project, with points* – a period is grouped by main project (top-level project) with ongoing topics, issues and free points without an issue; a point can be turned into an issue and assigned.
 * *Closings* – who has closed their period this week, who is behind, whose longer period runs on.
 * *Team* – all plans by person or by project, meeting notes, an email reminder for everyone not prepared yet.
@@ -58,7 +59,7 @@ Restart Redmine. Then grant the permissions (_Administration → Roles and permi
 
 ## Plugin version
 
-0.2.2
+0.3.0
 
 ## Redmine compatibility
 

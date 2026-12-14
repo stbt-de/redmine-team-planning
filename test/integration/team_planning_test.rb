@@ -124,6 +124,33 @@ class TeamPlanningIntegrationTest < Redmine::IntegrationTest
     assert_response 403
   end
 
+  # --- Zeiten der Woche (dev/run-tests.sh mit WITH_WORK_HOURS=1) -------------
+
+  # Mit Work Hours und hinterlegter Arbeitszeit: gebucht gegen geplant, je Tag
+  def test_abschluss_zeigt_zeiten_der_woche
+    skip 'Plugin Work Hours nicht installiert' unless RedmineTeamPlanning::WorkHours.installed?
+
+    RedmineWorkHours::Schedule.new(@jsmith).update('1' => '8', '2' => '8', '3' => '8', '4' => '8', '5' => '8')
+    TimeEntry.where(user_id: @jsmith.id).delete_all
+    issue = create_issue(assigned_to: @jsmith)
+    TimeEntry.create!(project: issue.project, issue: issue, user: @jsmith, author: @jsmith, hours: 10, spent_on: MONDAY,
+                      activity: TimeEntryActivity.shared.active.first)
+    get '/team_planning/close'
+    assert_response :success
+    assert_select '#tp-s-times .wh-overview-figure', text: /75 %/
+    assert_select '#tp-s-times .wh-overview-days li', 5
+    assert_select '#tp-s-times .wh-overview-note.wh-off', 4
+    assert_select 'link[href*=work_hours]'
+    # kein eigener Abschnitt in der Leiste: ein Hinweis, kein Schritt
+    assert_select '.tp-flow-link', 5
+  end
+
+  def test_abschluss_ohne_arbeitszeit_ohne_zeiten
+    get '/team_planning/close'
+    assert_response :success
+    assert_select '#tp-s-times', 0
+  end
+
   def test_abschliessen_ueber_formular
     issue = create_issue(assigned_to: @jsmith)
     planner_for(@jsmith).move(issue, to: MONDAY.iso8601)

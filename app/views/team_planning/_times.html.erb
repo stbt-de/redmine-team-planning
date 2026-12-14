@@ -1,0 +1,20 @@
+<%# Wochenwechsel: gebuchte Zeit des Zeitraums gegen die Arbeitszeit – wie
+    viel fehlt, je Tag und nach Projekt. Kommt aus dem Plugin Work Hours
+    (Partial work_hours/overview); ein Hinweis, abschließen geht trotzdem. %>
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'work_hours', plugin: 'redmine_work_hours' %>
+<% end %>
+<section class="tp-flow-section tp-times" id="tp-s-times">
+  <div class="tp-flow-head">
+    <h3><%= l(:label_team_planning_times_of, period: period.label) %> <span class="tp-hint"><%= period.range_label %></span></h3>
+    <%= if own && respond_to?(:time_autopilot_path)
+          link_to l(summary.missing.positive? ? :button_team_planning_times_add : :button_team_planning_times_show),
+                  time_autopilot_path(week: period.starts_on.iso8601)
+        else
+          link_to l(:button_team_planning_times_show), work_hours_entries_path(summary.user, summary.start, summary.finish)
+        end %>
+  </div>
+  <div class="tp-panel">
+    <%= render 'work_hours/overview', summary: summary %>
+  </div>
+</section>

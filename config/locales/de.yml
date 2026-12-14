@@ -442,3 +442,8 @@ de:
   text_team_planning_ticket_search_all: "Ticket suchen und einplanen – Nummer oder Titel, über alle Projekte"
   text_team_planning_ticket_search_all_none: "Kein offenes Ticket gefunden. Ein neues legst du mit „+ Ticket hinzufügen“ am Projekt an."
   text_team_planning_widget_more: "Wichtig-Liste ändern oder ein Projekt ohne Ticket hinzufügen: unter „Woche öffnen“"
+
+  # Wochenwechsel: Zeiten der Woche (mit dem Plugin Work Hours)
+  label_team_planning_times_of: "Zeiten in %{period}"
+  button_team_planning_times_add: "Zeiten nachtragen"
+  button_team_planning_times_show: "Zeiten ansehen"
