@@ -91,7 +91,7 @@
           <summary><%= l(:label_team_planning_review) %> <span class="tp-hint"><%= l(:text_team_planning_review_optional) %></span></summary>
           <% review.each do |field, label| %>
             <p><label for="tp-week-review-<%= field %>"><%= l(label) %></label>
-              <%= text_area_tag "review[#{field}]", period["review_#{field}"], id: "tp-week-review-#{field}", rows: 2, class: 'tp-wide-field', data: { tp_week_field: "review.#{field}" } %></p>
+              <%= text_area_tag "review[#{field}]", period["review_#{field}"], id: "tp-week-review-#{field}", rows: 4, class: 'tp-wide-field', data: { tp_week_field: "review.#{field}" } %></p>
           <% end %>
         </details>
       <% end %>

@@ -1188,6 +1188,32 @@
   // Wichtig-Liste, Rückblick und Notizen: kurz nach jeder Eingabe speichern.
   // Tickets und Stichpunkte darunter speichert das Board selbst.
 
+  // Textfelder wachsen mit dem Inhalt: die Höhe folgt dem Text, rows bleibt die Mindesthöhe.
+  // In einem zugeklappten <details> hat das Feld keine Höhe – deshalb beim Aufklappen neu messen.
+  var AUTOSIZE = 'textarea.tp-wide-field, .tp-flow-section textarea, .tp-retro textarea, .tp-review-fields textarea';
+
+  function autosize(field) {
+    if (!field.offsetParent) return;
+    field.style.height = 'auto';
+    field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+  }
+
+  function initAutosize() {
+    var fields = $$(AUTOSIZE);
+    if (!fields.length) return;
+    fields.forEach(function (field) { field.classList.add('tp-autosize'); autosize(field); });
+    document.addEventListener('input', function (event) {
+      if (event.target.classList && event.target.classList.contains('tp-autosize')) autosize(event.target);
+    });
+    // toggle steigt nicht auf, deshalb in der Capture-Phase
+    document.addEventListener('toggle', function (event) {
+      if (event.target.open) $$('textarea.tp-autosize', event.target).forEach(autosize);
+    }, true);
+    window.addEventListener('resize', function () { $$('textarea.tp-autosize').forEach(autosize); });
+    // Schrift lädt nach: Zeilen können danach anders umbrechen
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { $$('textarea.tp-autosize').forEach(autosize); });
+  }
+
   function initWeek() {
     var page = $('[data-tp-week]');
     if (!page) return;
@@ -1356,6 +1382,7 @@
     }
     initClose();
     initWeek();
+    initAutosize();
     initSavedRows();
     initRound();
     $$('[data-tp-widget]').forEach(initWidget);

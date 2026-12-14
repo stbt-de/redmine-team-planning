@@ -17,7 +17,7 @@ Redmine::Plugin.register :redmine_team_planning do
   author 'stbt.de'
   author_url 'https://stbt.de/'
   description 'Planung in Zeiträumen: Meine Woche je Projekt mit Tickets und Stichpunkten, Board über mehrere Wochen, Wochenwechsel mit Rückblick, Team-Seite, Abschluss-Aktionen.'
-  version '0.2.1'
+  version '0.2.2'
   url 'https://github.com/stbt-de/redmine-team-planning'
   requires_redmine version_or_higher: '6.0.0'
 

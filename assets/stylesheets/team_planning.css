@@ -202,6 +202,8 @@ body.tp-dragging, body.tp-dragging * { cursor: grabbing !important; }
 .tp-retro p, .tp-wide p { margin: 0; }
 .tp-retro label, .tp-panel label[for] { display: block; font-weight: 600; margin-bottom: 6px; }
 .tp-retro textarea, .tp-wide-field { width: 100%; box-sizing: border-box; }
+/* Höhe folgt dem Inhalt (team_planning.js, initAutosize); ohne JS bleibt das Feld von Hand ziehbar */
+textarea.tp-autosize { overflow-y: hidden; resize: none; }
 .tp-close-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tp-timer { font-variant-numeric: tabular-nums; font-size: 13px; background: var(--tp-muted); padding: 4px 10px; border-radius: 999px; color: var(--tp-text-2); }
 .tp-timer.is-slow { background: var(--tp-warn-bg); color: var(--tp-warn-text); }
